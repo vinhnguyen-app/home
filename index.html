@@ -1044,12 +1044,6 @@
   <!-- Flashlight Dark Overlay -->
   <div id="darkOverlay"></div>
 
-  <!-- Firebase Status Pill (Click to configure Firestore) -->
-  <div class="fb-status-pill" id="fbStatusPill" title="Bấm để cấu hình Firebase Firestore">
-    <span class="fb-dot" id="fbDot"></span>
-    <span id="fbStatusText">Firestore: Chế độ Demo (Bấm để kết nối)</span>
-  </div>
-
   <!-- Light Switch Pull Cord -->
   <div class="lamp-container" id="lampSwitch" title="Kéo dây để Bật/Tắt đèn">
     <div class="lamp-shade"></div>
@@ -1141,7 +1135,7 @@
       <!-- Header -->
       <div class="header-text">
         <h1 id="formTitle">Chào mừng trở lại</h1>
-        <p id="formSubtitle">Xác thực tài khoản qua Cloud Firestore</p>
+        <p id="formSubtitle">Đăng nhập để vào trang cá nhân</p>
       </div>
 
       <!-- Form -->
@@ -1219,9 +1213,8 @@
         <div class="options-row">
           <label class="remember-label">
             <input type="checkbox" id="rememberMe" checked />
-            <span>Ghi nhớ phiên</span>
+            <span>Ghi nhớ</span>
           </label>
-          <button type="button" class="config-link" id="openConfigBtn">Cấu hình Firestore</button>
         </div>
 
         <!-- Evasive Submit Button Arena -->
@@ -1232,7 +1225,7 @@
           </button>
         </div>
 
-        <div class="status-msg" id="statusMsg">Nhập tên (≥3 ký tự) & mật khẩu (≥4 ký tự) để mở khóa nút!</div>
+        <div class="status-msg" id="statusMsg"></div>
       </form>
 
       <!-- Switch Login/Register -->
@@ -1295,28 +1288,6 @@
     </div>
   </div>
 
-  <!-- Firebase Firestore Config Modal -->
-  <div class="modal-backdrop" id="configModal">
-    <div class="modal-box">
-      <h3>Kết nối Firebase Firestore</h3>
-      <p>
-        Dán đối tượng <code>firebaseConfig</code> (JSON hoặc đoạn mã từ Firebase Console) vào bên dưới. Hệ thống sẽ lưu vào trình duyệt và kiểm tra/tạo tài khoản trực tiếp trên collection <strong><code>users</code></strong>.
-      </p>
-      <textarea id="configInput" class="config-textarea" placeholder='{
-  "apiKey": "AIzaSy...",
-  "authDomain": "your-project.firebaseapp.com",
-  "projectId": "your-project-id",
-  "storageBucket": "your-project.appspot.com",
-  "messagingSenderId": "123456789",
-  "appId": "1:123456789:web:abcdef"
-}'></textarea>
-      <div class="modal-actions">
-        <button type="button" class="btn-modal btn-modal-cancel" id="closeConfigBtn">Đóng</button>
-        <button type="button" class="btn-modal btn-modal-save" id="saveConfigBtn">Lưu & Kết nối</button>
-      </div>
-    </div>
-  </div>
-
   <!-- Firebase Modular SDK (v11) + Full App Logic -->
   <script type="module">
     import { initializeApp, deleteApp, getApps } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
@@ -1345,43 +1316,7 @@
     let db = null;
     let isFirestoreConnected = false;
 
-    const fbStatusPill = document.getElementById('fbStatusPill');
-    const fbDot = document.getElementById('fbDot');
-    const fbStatusText = document.getElementById('fbStatusText');
-    const configModal = document.getElementById('configModal');
-    const configInput = document.getElementById('configInput');
-    const openConfigBtn = document.getElementById('openConfigBtn');
-    const closeConfigBtn = document.getElementById('closeConfigBtn');
-    const saveConfigBtn = document.getElementById('saveConfigBtn');
-
-    // Parse linh hoạt cả JSON chuẩn lẫn object JS copy từ Firebase Console
-    function parseFirebaseConfig(rawText) {
-      const cleaned = rawText
-        .replace(/const\s+firebaseConfig\s*=\s*/g, '')
-        .replace(/;$/g, '')
-        .trim();
-      try {
-        return JSON.parse(cleaned);
-      } catch {
-        // Chuyển key không có ngoặc kép thành JSON hợp lệ
-        const jsonified = cleaned
-          .replace(/(['"])?([a-zA-Z0-9_]+)(['"])?\s*:/g, '"$2":')
-          .replace(/'/g, '"')
-          .replace(/,\s*}/g, '}');
-        return JSON.parse(jsonified);
-      }
-    }
-
     async function initFirestoreConnection(configObj) {
-      if (!configObj || !configObj.apiKey || !configObj.projectId) {
-        isFirestoreConnected = false;
-        db = null;
-        fbDot.className = 'fb-dot';
-        fbStatusPill.style.display = 'flex';
-        fbStatusText.textContent = 'Firestore: Chưa cấu hình (Đang dùng Local Demo)';
-        return false;
-      }
-
       try {
         for (const app of getApps()) {
           await deleteApp(app);
@@ -1389,63 +1324,17 @@
         const app = initializeApp(configObj);
         db = getFirestore(app);
         isFirestoreConnected = true;
-        fbDot.className = 'fb-dot connected';
-        fbStatusText.textContent = '';
-        fbStatusPill.style.display = 'none';
         return true;
       } catch (err) {
         console.error('Lỗi khởi tạo Firebase:', err);
         isFirestoreConnected = false;
         db = null;
-        fbDot.className = 'fb-dot error';
-        fbStatusPill.style.display = 'flex';
-        fbStatusText.textContent = 'Firestore: Lỗi cấu hình!';
         return false;
       }
     }
 
-    // Ưu tiên kết nối trực tiếp DEFAULT_FIREBASE_CONFIG đã nhúng sẵn trong HTML
-    const savedConfigRaw = localStorage.getItem('aurora_firebase_config');
-    if (savedConfigRaw) {
-      configInput.value = savedConfigRaw;
-      try {
-        await initFirestoreConnection(parseFirebaseConfig(savedConfigRaw));
-      } catch {
-        configInput.value = JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
-        await initFirestoreConnection(DEFAULT_FIREBASE_CONFIG);
-      }
-    } else if (DEFAULT_FIREBASE_CONFIG.apiKey) {
-      configInput.value = JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
-      await initFirestoreConnection(DEFAULT_FIREBASE_CONFIG);
-    }
-
-    // Modal handlers
-    fbStatusPill.addEventListener('click', () => configModal.classList.add('open'));
-    openConfigBtn.addEventListener('click', () => configModal.classList.add('open'));
-    closeConfigBtn.addEventListener('click', () => configModal.classList.remove('open'));
-
-    saveConfigBtn.addEventListener('click', async () => {
-      const raw = configInput.value.trim();
-      if (!raw) {
-        localStorage.removeItem('aurora_firebase_config');
-        configInput.value = JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
-        await initFirestoreConnection(DEFAULT_FIREBASE_CONFIG);
-        configModal.classList.remove('open');
-        return;
-      }
-      try {
-        const parsed = parseFirebaseConfig(raw);
-        const ok = await initFirestoreConnection(parsed);
-        if (ok) {
-          localStorage.setItem('aurora_firebase_config', JSON.stringify(parsed, null, 2));
-          configModal.classList.remove('open');
-        } else {
-          alert('Cấu hình thiếu apiKey hoặc projectId hợp lệ.');
-        }
-      } catch (e) {
-        alert('Định dạng cấu hình không hợp lệ. Vui lòng dán đúng đoạn firebaseConfig.');
-      }
-    });
+    // Kết nối Firestore bằng cấu hình nhúng sẵn
+    await initFirestoreConnection(DEFAULT_FIREBASE_CONFIG);
 
     // =========================================================================
     // 2. MÃ HÓA MẬT KHẨU SHA-256 (Web Crypto API) & FIRESTORE SERVICE
@@ -1883,7 +1772,7 @@
         if (isRegisterMode && passwordInput.value !== confirmPwdInput.value && confirmPwdInput.value.length > 0) {
           statusMsg.textContent = 'Mật khẩu xác nhận chưa trùng khớp!';
         } else {
-          statusMsg.textContent = 'Nhập tên (≥3 ký tự) & mật khẩu (≥4 ký tự) để mở khóa nút!';
+          statusMsg.textContent = '';
         }
         statusMsg.className = 'status-msg';
       }
@@ -1980,7 +1869,7 @@
           loginCard.classList.remove('portal-closing');
           loginCard.classList.add('portal-opening');
           launchConfetti();
-          setTimeout(() => showUserDashboard(userRecord), 1000);
+          setTimeout(() => showUserDashboard(userRecord), 3000);
 
           setTimeout(() => {
             loginCard.classList.remove('portal-opening');
