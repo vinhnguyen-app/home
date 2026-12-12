@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Chọn web làm việc</title>
+  <title>Chọn ứng dụng</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: "Segoe UI", Inter, system-ui, sans-serif; min-height: 100vh; background: linear-gradient(135deg, #eef2ff, #f0fdfa); color: #0f172a; }
@@ -30,11 +30,12 @@
     .badge.expired { background: #ffe4e6; color: #9f1239; }
     .empty { padding: 40px; text-align: center; background: #fff; border-radius: 18px; color: #64748b; }
     body:not(.ready) main { visibility: hidden; }
+    .site .desc { margin: 2px 0 8px; font-size: 13px; color: #64748b; line-height: 1.45; }
   </style>
 </head>
 <body>
   <header>
-    <div class="brand">🔀 Chọn web làm việc</div>
+    <div class="brand">🧩 Chọn ứng dụng</div>
     <div class="who">
       <div><b data-user-name>...</b><small data-user-username></small></div>
       <button type="button" class="btn" data-logout>Đăng xuất</button>
@@ -42,12 +43,12 @@
   </header>
   <main>
     <h1>Xin chào, <span data-user-name>...</span>!</h1>
-    <p class="sub">Tài khoản của bạn được đăng ký nhiều web. Chọn web muốn vào; bạn có thể chuyển qua lại bất cứ lúc nào bằng ô "🔀" ở đầu mỗi trang.</p>
+    <p class="sub">Tài khoản của bạn được đăng ký nhiều ứng dụng. Chọn ứng dụng muốn mở; bạn có thể chuyển qua lại bất cứ lúc nào bằng ô "🔀" hoặc bấm vào tên mình để mở cài đặt.</p>
     <div class="grid" id="sites"></div>
   </main>
 
   <script type="module">
-    import { getSession, setSession, logout, isAdmin, getMemberships, planInfo, loadUser, fetchPageTitle, pageUrl, siteUrl } from './pages/membership.js';
+    import { getSession, setSession, logout, isAdmin, getMemberships, planInfo, loadUser, fetchPageTitle, loadAppCatalog, pageUrl, siteUrl } from './pages/membership.js';
     import { initAccountPanel } from './pages/account.js';
 
     document.querySelectorAll('[data-logout]').forEach(b => b.addEventListener('click', logout));
@@ -69,7 +70,7 @@
         setSession({ usercodes: memberships.map(m => m.code) });
         initAccountPanel(u);
 
-        const titles = await Promise.all(memberships.map(m => fetchPageTitle(m.code)));
+        const [titles, apps] = await Promise.all([Promise.all(memberships.map(m => fetchPageTitle(m.code))), loadAppCatalog()]);
         const box = document.getElementById('sites');
         const adminCard = isAdmin(u) ? `
           <a class="site" href="${siteUrl('admin-page.html')}">
@@ -83,12 +84,13 @@
           const label = info.state !== 'locked' && info.daysLeft !== null ? `${info.text} · còn ${info.daysLeft} ngày` : info.text;
           return `
           <a class="site ${titles[i] && !locked ? '' : 'disabled'}" href="${pageUrl(m.code)}" data-code="${esc(m.code)}">
-            <div class="icon">🏢</div>
-            <h3>${esc(titles[i] || m.code)}</h3>
+            <div class="icon">🧩</div>
+            <h3>${esc((apps[m.code] && apps[m.code].name) || titles[i] || m.code)}</h3>
+            ${apps[m.code] && apps[m.code].description ? `<p class="desc">${esc(apps[m.code].description)}</p>` : ''}
             <code>${esc(m.code)}</code>${locked ? ' · <small>đã hết hạn sử dụng</small>' : titles[i] ? '' : ' · <small>chưa có trang</small>'}<br>
             <span class="badge ${cls}">${esc(label)}</span>
           </a>`;
-        }).join('') : (adminCard ? '' : '<div class="empty">Tài khoản chưa được đăng ký web nào. Vui lòng liên hệ Admin.</div>'));
+        }).join('') : (adminCard ? '' : '<div class="empty">Tài khoản chưa được đăng ký ứng dụng nào. Vui lòng liên hệ Admin.</div>'));
         box.querySelectorAll('a[data-code]').forEach(a => a.addEventListener('click', () => setSession({ usercode: a.dataset.code })));
         document.body.classList.add('ready');
       }

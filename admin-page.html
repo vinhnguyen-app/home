@@ -93,6 +93,14 @@
                     </span>
                 </button>
 
+                <button onclick="switchTab('apps')" id="nav-apps" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/50 transition-colors">
+                    <div class="flex items-center gap-3">
+                        <i class="fa-solid fa-table-cells-large w-5 text-center"></i>
+                        <span>Ứng dụng</span>
+                    </div>
+                    <span id="sidebar-app-count" class="px-2 py-0.5 text-xs font-semibold rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">0</span>
+                </button>
+
                 <div class="px-3 mt-6 mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Hệ thống & Đề xuất</div>
 
                 <button onclick="switchTab('roles-permissions')" id="nav-roles-permissions" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/50 transition-all">
@@ -374,9 +382,10 @@
                                 </div>
 
                                 <div>
-                                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Usercode (có thể nhiều mã, cách nhau bằng dấu phẩy)</label>
-                                    <input type="text" id="new-usercode" list="usercode-presets" placeholder="VD: congty-a, congty-b" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-300 dark:border-slate-600 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm transition-all">
-                                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Mỗi mã là một web <code>pages/&lt;usercode&gt;.html</code>. Gói bên dưới áp dụng cho tất cả mã vừa nhập; sửa riêng từng mã sau.</p>
+                                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Ứng dụng (usercode, có thể nhiều mã, cách nhau bằng dấu phẩy)</label>
+                                    <input type="text" id="new-usercode" list="usercode-presets" oninput="previewNewApps()" placeholder="VD: congty-a, congty-b" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-300 dark:border-slate-600 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm transition-all">
+                                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Gõ để chọn ứng dụng theo tên. Mỗi usercode là tên file của ứng dụng <code>pages/&lt;usercode&gt;.html</code>. Gói bên dưới áp dụng cho tất cả ứng dụng vừa nhập; sửa riêng từng ứng dụng sau.</p>
+                                    <div id="new-usercode-preview" class="flex flex-wrap gap-1.5 mt-2"></div>
                                 </div>
 
                                 <div>
@@ -487,7 +496,7 @@
                     <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col md:flex-row gap-4">
                         <div class="relative flex-1">
                             <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                            <input type="text" id="filter-search" oninput="renderAccountsTable()" placeholder="Tìm theo họ tên, username, email hoặc usercode..." class="w-full pl-10 pr-4 py-2 text-sm bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl focus:border-indigo-500 outline-none">
+                            <input type="text" id="filter-search" oninput="renderAccountsTable()" placeholder="Tìm theo họ tên, username, email hoặc ứng dụng..." class="w-full pl-10 pr-4 py-2 text-sm bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl focus:border-indigo-500 outline-none">
                         </div>
                         <div class="flex flex-wrap sm:flex-nowrap gap-3">
                             <select id="filter-role" onchange="renderAccountsTable()" class="px-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl outline-none">
@@ -563,7 +572,7 @@
                     <div class="bg-white dark:bg-slate-800 p-3 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col lg:flex-row lg:items-center gap-3">
                         <div class="relative flex-1">
                             <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                            <input type="text" id="plan-search" oninput="renderPlansTab()" placeholder="Tìm theo tên, username hoặc usercode..." class="w-full pl-10 pr-4 py-2 text-sm bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl outline-none">
+                            <input type="text" id="plan-search" oninput="renderPlansTab()" placeholder="Tìm theo tên, username hoặc ứng dụng..." class="w-full pl-10 pr-4 py-2 text-sm bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl outline-none">
                         </div>
                         <div id="plan-bulk" class="hidden flex flex-wrap items-center gap-1.5 text-sm">
                             <span class="text-slate-500 mr-1"><b id="plan-bulk-count">0</b> đã chọn:</span>
@@ -580,6 +589,21 @@
                     <!-- Danh sách thẻ người dùng -->
                     <div id="plan-list" class="grid grid-cols-1 xl:grid-cols-2 gap-4"></div>
                     <p id="plan-empty" class="hidden text-center text-sm text-slate-500 py-10">Không có tài khoản phù hợp.</p>
+                </section>
+
+                <!-- TAB ỨNG DỤNG: mỗi usercode = 1 ứng dụng web (file html), có tên và mô tả (settings/apps) -->
+                <section id="tab-apps" class="tab-content hidden space-y-6">
+                    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                        <div>
+                            <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Ứng dụng</h1>
+                            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Mỗi ứng dụng web ứng với một usercode. Usercode là tên file html của ứng dụng (<code>pages/&lt;usercode&gt;.html</code>). Tên và mô tả sẽ hiện cho người dùng và admin thay cho usercode.</p>
+                        </div>
+                        <div class="flex gap-2 shrink-0">
+                            <button type="button" onclick="addAppRow()" class="px-3 py-2 text-sm font-medium rounded-xl bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300"><i class="fa-solid fa-plus mr-1"></i>Thêm ứng dụng</button>
+                            <button type="button" onclick="saveAppCatalog()" class="px-4 py-2 text-sm font-medium rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm"><i class="fa-solid fa-floppy-disk mr-1"></i>Lưu</button>
+                        </div>
+                    </div>
+                    <div id="app-list" class="grid grid-cols-1 xl:grid-cols-2 gap-4"></div>
                 </section>
 
                 <section id="tab-roles-permissions" class="tab-content hidden space-y-6">
@@ -872,10 +896,10 @@
                 </div>
                 <div class="space-y-4 lg:col-span-2">
                     <div class="flex items-center justify-between">
-                        <p class="flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-slate-100"><i class="fa-solid fa-building text-indigo-500"></i>Usercode &amp; gói theo từng web</p>
-                        <button type="button" onclick="addEditMembership()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white"><i class="fa-solid fa-plus mr-1"></i>Thêm usercode</button>
+                        <p class="flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-slate-100"><i class="fa-solid fa-table-cells-large text-indigo-500"></i>Ứng dụng &amp; gói theo từng ứng dụng</p>
+                        <button type="button" onclick="addEditMembership()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white"><i class="fa-solid fa-plus mr-1"></i>Thêm ứng dụng</button>
                     </div>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">Mỗi usercode là một web <code>pages/&lt;usercode&gt;.html</code>. Gói và thời hạn tính riêng cho từng usercode.</p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Chọn ứng dụng theo tên (usercode = tên file <code>pages/&lt;usercode&gt;.html</code>). Gói và thời hạn tính riêng cho từng ứng dụng.</p>
                     <div id="edit-memberships" class="space-y-3"></div>
                 </div>
                 <div class="lg:col-span-4 pt-4 border-t border-slate-200 dark:border-slate-700 flex justify-end gap-3">
@@ -1012,15 +1036,15 @@
             };
         }
         function membershipsSummaryHtml(acc) {
-            if (!acc.memberships.length) return '<span class="text-[11px] text-slate-400">Chưa có usercode</span>';
+            if (!acc.memberships.length) return '<span class="text-[11px] text-slate-400">Chưa có ứng dụng</span>';
             return acc.memberships.map(m => {
                 const st = planState(m);
-                if (st === 'locked') return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-medium bg-rose-600 text-white border-rose-600"><i class="fa-solid fa-lock"></i>${escapeHtml(m.code)} · đã khóa</span>`;
+                if (st === 'locked') return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-medium bg-rose-600 text-white border-rose-600"><i class="fa-solid fa-lock"></i>${escapeHtml(appName(m.code))} · đã khóa</span>`;
                 const cls = st === 'active' ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/30'
                     : st === 'expired' ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:border-rose-500/30'
                     : 'bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:border-slate-600';
                 const label = st === 'active' ? `★ ${m.planExpiresAt ? fmtDay(m.planExpiresAt) : '∞'}` : st === 'expired' ? 'hết Premium' : `Free${m.freeExpiresAt ? ' ' + fmtDay(m.freeExpiresAt) : ''}`;
-                return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-medium ${cls}"><i class="fa-solid fa-building"></i>${escapeHtml(m.code)} · ${label}</span>`;
+                return `<span title="${escapeHtml(appTitle(m.code))}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-medium ${cls}"><i class="fa-solid fa-table-cells-large"></i>${escapeHtml(appName(m.code))} · ${label}</span>`;
             }).join(' ');
         }
 
@@ -1166,15 +1190,18 @@
             <div class="p-4 rounded-xl border ${planState(m) === 'locked' ? 'border-rose-400 bg-rose-50/50 dark:border-rose-500/50 dark:bg-rose-500/5' : isP ? 'border-amber-300 bg-amber-50/40 dark:border-amber-500/40 dark:bg-amber-500/5' : 'border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-700/30'} space-y-3">
                 <div class="flex flex-wrap items-center gap-3">
                     <div class="flex items-center gap-2">
-                        <i class="fa-solid fa-building text-slate-400"></i>
-                        <input value="${escapeHtml(m.code)}" list="usercode-presets" placeholder="usercode" oninput="editMemberships[${i}].code=this.value.trim().toLowerCase()" class="${inp} w-40 font-mono">
+                        <i class="fa-solid fa-table-cells-large text-slate-400"></i>
+                        <div>
+                            <input value="${escapeHtml(m.code)}" list="usercode-presets" placeholder="chọn ứng dụng" title="Usercode (tên file html)" oninput="editMemberships[${i}].code=this.value.trim().toLowerCase(); this.parentElement.querySelector('[data-app-label]').innerHTML = appLabelHtml(editMemberships[${i}].code)" class="${inp} w-40 font-mono">
+                            <div data-app-label class="mt-1 max-w-[16rem]">${appLabelHtml(m.code)}</div>
+                        </div>
                     </div>
                     <div class="inline-flex p-1 rounded-xl bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600">
                         <button type="button" onclick="editMembershipPlan(${i}, 'free')" class="px-3 py-1 rounded-lg text-xs font-semibold ${!isP ? 'bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900' : 'text-slate-500'}">Free</button>
                         <button type="button" onclick="editMembershipPlan(${i}, 'premium')" class="px-3 py-1 rounded-lg text-xs font-semibold ${isP ? 'bg-amber-500 text-white' : 'text-slate-500'}">★ Premium</button>
                     </div>
                     ${planStatusHtml(m)}
-                    <button type="button" onclick="removeEditMembership(${i})" title="Bỏ usercode này" class="ml-auto p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10"><i class="fa-solid fa-trash-can"></i></button>
+                    <button type="button" onclick="removeEditMembership(${i})" title="Bỏ ứng dụng này" class="ml-auto p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10"><i class="fa-solid fa-trash-can"></i></button>
                 </div>
                 ${isP ? `
                 <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">
@@ -1221,7 +1248,7 @@
         function renderEditMemberships() {
             const box = document.getElementById('edit-memberships');
             box.innerHTML = editMemberships.length ? editMemberships.map(membershipEditorHtml).join('')
-                : '<div class="p-6 rounded-xl border border-dashed border-slate-300 dark:border-slate-600 text-center text-sm text-slate-400">Chưa có usercode nào. Bấm "Thêm usercode".</div>';
+                : '<div class="p-6 rounded-xl border border-dashed border-slate-300 dark:border-slate-600 text-center text-sm text-slate-400">Chưa có ứng dụng nào. Bấm "Thêm ứng dụng".</div>';
         }
         function addEditMembership() {
             editMemberships.push(normMembership('', { addedAt: todayStr() }));
@@ -1231,7 +1258,7 @@
         }
         function removeEditMembership(i) {
             const code = editMemberships[i].code;
-            if (code && !confirm(`Bỏ usercode "${code}" khỏi tài khoản này? (gói của mã này cũng bị xóa khi bấm Cập nhật)`)) return;
+            if (code && !confirm(`Bỏ ứng dụng "${appName(code)}" (${code}) khỏi tài khoản này? (gói của mã này cũng bị xóa khi bấm Cập nhật)`)) return;
             editMemberships.splice(i, 1);
             renderEditMemberships();
         }
@@ -1280,12 +1307,12 @@
             const counts = { all: pairs.length, active: 0, soon: 0, expired: 0, free: 0, locked: 0, none: accounts.filter(a => !a.memberships.length).length };
             pairs.forEach(({ m }) => counts[planBucket(m)]++);
             const cards = [
-                ['all', 'Tất cả đăng ký (user + usercode)', counts.all, 'fa-layer-group', 'text-slate-600 bg-slate-100 dark:bg-slate-700 dark:text-slate-200'],
+                ['all', 'Tất cả đăng ký (user + ứng dụng)', counts.all, 'fa-layer-group', 'text-slate-600 bg-slate-100 dark:bg-slate-700 dark:text-slate-200'],
                 ['active', 'Premium còn hạn', counts.active + counts.soon, 'fa-crown', 'text-amber-600 bg-amber-50 dark:bg-amber-500/10'],
                 ['soon', 'Sắp hết hạn (≤ 7 ngày)', counts.soon, 'fa-hourglass-half', 'text-orange-600 bg-orange-50 dark:bg-orange-500/10'],
                 ['expired', 'Hết Premium (còn Free)', counts.expired, 'fa-circle-exclamation', 'text-rose-600 bg-rose-50 dark:bg-rose-500/10'],
                 ['locked', 'Hết hạn Free – đã khóa', counts.locked, 'fa-lock', 'text-white bg-rose-600'],
-                ['none', 'User chưa có usercode', counts.none, 'fa-user-slash', 'text-slate-500 bg-slate-100 dark:bg-slate-700']
+                ['none', 'User chưa có ứng dụng', counts.none, 'fa-user-slash', 'text-slate-500 bg-slate-100 dark:bg-slate-700']
             ];
             document.getElementById('plan-summary').innerHTML = cards.map(([k, label, n, icon, cls]) => `
                 <button type="button" onclick="planFilter='${k}'; renderPlansTab()" class="text-left p-4 rounded-2xl border ${planFilter === k ? 'border-indigo-500 ring-2 ring-indigo-500/20' : 'border-slate-200 dark:border-slate-700'} bg-white dark:bg-slate-800 shadow-sm">
@@ -1331,7 +1358,8 @@
                     <img src="https://ui-avatars.com/api/?name=${encodeURIComponent(acc.fullName)}&background=random&color=fff" class="w-9 h-9 rounded-xl">
                     <div class="min-w-0 flex-1">
                         <p class="font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(acc.fullName)} <span class="font-normal text-slate-400">@${id}</span></p>
-                        <p class="text-sm font-mono font-semibold text-indigo-600 dark:text-indigo-400 truncate"><i class="fa-solid fa-building mr-1"></i>${code}</p>
+                        <p class="text-sm font-semibold text-indigo-600 dark:text-indigo-400 truncate"><i class="fa-solid fa-table-cells-large mr-1"></i>${escapeHtml(appName(m.code))} <span class="font-mono text-xs font-normal text-slate-400">${code}</span></p>
+                        ${appDesc(m.code) ? `<p class="text-xs text-slate-500 dark:text-slate-400 truncate" title="${escapeHtml(appDesc(m.code))}">${escapeHtml(appDesc(m.code))}</p>` : ''}
                     </div>
                     ${planStatusHtml(m)}
                 </div>
@@ -1368,9 +1396,9 @@
                 <img src="https://ui-avatars.com/api/?name=${encodeURIComponent(acc.fullName)}&background=random&color=fff" class="w-9 h-9 rounded-xl">
                 <div class="min-w-0 flex-1">
                     <p class="font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(acc.fullName)} <span class="font-normal text-slate-400">@${escapeHtml(acc.id)}</span></p>
-                    <p class="text-xs text-slate-400">Chưa có usercode nào</p>
+                    <p class="text-xs text-slate-400">Chưa có ứng dụng nào</p>
                 </div>
-                <button type="button" onclick="openEditModal('${escapeHtml(acc.id)}'); setTimeout(addEditMembership, 50)" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white"><i class="fa-solid fa-plus mr-1"></i>Thêm usercode</button>
+                <button type="button" onclick="openEditModal('${escapeHtml(acc.id)}'); setTimeout(addEditMembership, 50)" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white"><i class="fa-solid fa-plus mr-1"></i>Thêm ứng dụng</button>
             </div>`;
         }
 
@@ -1387,7 +1415,7 @@
                 const list = allPairs().filter(({ acc, m }) => {
                     const b = planBucket(m);
                     const okFilter = planFilter === 'all' || planFilter === b || (planFilter === 'active' && b === 'soon');
-                    return okFilter && (match(acc) || m.code.includes(q));
+                    return okFilter && (match(acc) || m.code.includes(q) || appName(m.code).toLowerCase().includes(q));
                 });
                 html = list.map(planCardHtml).join(''); n = list.length;
             }
@@ -1527,6 +1555,140 @@
             }
         }
 
+        // ===== DANH MỤC ỨNG DỤNG (Firestore settings/apps) =====
+        // { apps: [{ code, name, description }] } — code = usercode = tên file pages/<code>.html
+        let appCatalog = [];
+        const appInfo = code => appCatalog.find(a => a.code === code);
+        const appName = code => (appInfo(code) && appInfo(code).name) || code;
+        const appDesc = code => (appInfo(code) && appInfo(code).description) || '';
+        const appTitle = code => [appName(code), appDesc(code), `usercode: ${code}`].filter(Boolean).join(' – ');
+        function appLabelHtml(code) {
+            if (!code) return '';
+            const a = appInfo(code);
+            if (!a) return `<span class="text-[11px] text-amber-600"><i class="fa-solid fa-circle-info mr-1"></i>Chưa có trong danh mục Ứng dụng</span>`;
+            return `<p class="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">${escapeHtml(a.name || code)}</p>`
+                + (a.description ? `<p class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">${escapeHtml(a.description)}</p>` : '');
+        }
+        function allAppCodes() {
+            return [...new Set([...appCatalog.map(a => a.code), ...accounts.flatMap(a => a.usercodes)])].filter(Boolean).sort();
+        }
+        function renderAppPresets() {
+            document.getElementById('usercode-presets').innerHTML = allAppCodes()
+                .map(c => `<option value="${escapeHtml(c)}">${escapeHtml(appName(c))}${appDesc(c) ? ' – ' + escapeHtml(appDesc(c)) : ''}</option>`).join('');
+            const cnt = document.getElementById('sidebar-app-count');
+            if (cnt) cnt.textContent = allAppCodes().length;
+        }
+        function previewNewApps() {
+            const codes = [...new Set(document.getElementById('new-usercode').value.split(/[,;\s]+/).map(c => c.trim().toLowerCase()).filter(Boolean))];
+            document.getElementById('new-usercode-preview').innerHTML = codes.map(c => `
+                <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs ${appInfo(c) ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300' : 'bg-amber-50 text-amber-700'}">
+                    <i class="fa-solid fa-table-cells-large"></i><b>${escapeHtml(appName(c))}</b>${appDesc(c) ? ' – ' + escapeHtml(appDesc(c)) : (appInfo(c) ? '' : ' (chưa có trong danh mục)')}
+                </span>`).join('');
+        }
+        async function loadAppCatalog() {
+            try {
+                const { db, doc, getDoc } = await fsReady;
+                const snap = await getDoc(doc(db, 'settings', 'apps'));
+                if (snap.exists() && Array.isArray(snap.data().apps)) appCatalog = snap.data().apps;
+            } catch (err) {
+                console.warn('Không đọc được settings/apps:', err);
+            }
+            renderAppPresets();
+            renderAppList();
+            renderAccountsTable();
+            renderPlansTab();
+        }
+        // Các ứng dụng đang dùng nhưng chưa có trong danh mục cũng được liệt kê để đặt tên
+        let appRows = [];
+        let appPageOk = {};
+        function renderAppList() {
+            const box = document.getElementById('app-list');
+            if (!box) return;
+            const known = new Set(appRows.map(r => r.code));
+            allAppCodes().forEach(c => { if (!known.has(c)) appRows.push({ code: c, name: appName(c) === c ? '' : appName(c), description: appDesc(c), saved: !!appInfo(c) }); });
+            const inp = 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-300 dark:border-slate-600 text-sm outline-none focus:border-indigo-500';
+            box.innerHTML = appRows.map((r, i) => {
+                const users = accounts.filter(a => r.code && a.usercodes.includes(r.code)).length;
+                const page = r.code ? `pages/${r.code}.html` : '';
+                const ok = appPageOk[r.code];
+                return `
+                <div class="bg-white dark:bg-slate-800 rounded-2xl border ${r.saved ? 'border-slate-200 dark:border-slate-700' : 'border-amber-300 dark:border-amber-500/40'} shadow-sm p-4 space-y-3">
+                    <div class="flex items-start gap-3">
+                        <div class="w-10 h-10 shrink-0 rounded-xl bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300 flex items-center justify-center"><i class="fa-solid fa-table-cells-large"></i></div>
+                        <div class="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Ứng dụng (tên hiển thị)</label>
+                                <input data-app="${i}" data-k="name" value="${escapeHtml(r.name)}" placeholder="VD: ConvertDIM Web" class="${inp}">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Usercode (tên file html)</label>
+                                <input data-app="${i}" data-k="code" value="${escapeHtml(r.code)}" ${r.saved || users ? 'readonly title="Đang được dùng, không đổi được"' : ''} placeholder="vd: ei-convertdim" class="${inp} font-mono ${r.saved || users ? 'text-slate-500' : ''}">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Mô tả ứng dụng</label>
+                                <textarea data-app="${i}" data-k="description" rows="2" placeholder="Ứng dụng dùng để làm gì, cho ai..." class="${inp}">${escapeHtml(r.description)}</textarea>
+                            </div>
+                        </div>
+                        <button type="button" onclick="removeAppRow(${i})" ${users ? 'disabled title="Đang có user dùng ứng dụng này"' : 'title="Xóa khỏi danh mục"'} class="p-2 text-slate-400 hover:text-rose-600 disabled:opacity-30 disabled:hover:text-slate-400"><i class="fa-solid fa-trash-can"></i></button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                        <span><i class="fa-solid fa-users mr-1"></i>${users} user</span>
+                        ${page ? `<a href="${escapeHtml(page)}" target="_blank" class="text-indigo-600 hover:underline"><i class="fa-solid fa-arrow-up-right-from-square mr-1"></i>${escapeHtml(page)}</a>` : ''}
+                        ${ok === false ? '<span class="text-rose-600"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Chưa có file trang</span>' : ok ? '<span class="text-emerald-600"><i class="fa-solid fa-check mr-1"></i>Đã có trang</span>' : ''}
+                        ${r.saved ? '' : '<span class="text-amber-600">Chưa lưu vào danh mục</span>'}
+                    </div>
+                </div>`;
+            }).join('') || '<p class="text-sm text-slate-400">Chưa có ứng dụng nào.</p>';
+            // Kiểm tra file trang có tồn tại không
+            appRows.forEach(r => {
+                if (!r.code || r.code in appPageOk) return;
+                appPageOk[r.code] = undefined;
+                fetch(`pages/${r.code}.html`, { method: 'HEAD', cache: 'no-store' })
+                    .then(res => { appPageOk[r.code] = res.ok; }).catch(() => { appPageOk[r.code] = false; })
+                    .finally(() => { if (!document.querySelector('#app-list [data-app]:focus')) { syncAppInputs(); renderAppList(); } });
+            });
+        }
+        function syncAppInputs() {
+            document.querySelectorAll('#app-list [data-app]').forEach(el => {
+                const r = appRows[Number(el.dataset.app)];
+                if (r) r[el.dataset.k] = el.dataset.k === 'code' ? el.value.trim().toLowerCase() : el.value.trim();
+            });
+        }
+        function addAppRow() {
+            syncAppInputs();
+            appRows.push({ code: '', name: '', description: '', saved: false });
+            renderAppList();
+            const inputs = document.querySelectorAll('#app-list [data-k="name"]');
+            if (inputs.length) inputs[inputs.length - 1].focus();
+        }
+        function removeAppRow(i) {
+            syncAppInputs();
+            const r = appRows[i];
+            if (r.saved && !confirm(`Xóa ứng dụng "${r.name || r.code}" khỏi danh mục? (bấm Lưu để áp dụng)`)) return;
+            appRows.splice(i, 1);
+            renderAppList();
+        }
+        async function saveAppCatalog() {
+            syncAppInputs();
+            const list = appRows.filter(r => r.code || r.name || r.description)
+                .map(r => ({ code: r.code, name: r.name || r.code, description: r.description || '' }));
+            if (list.some(a => !/^[a-z0-9_-]{1,50}$/.test(a.code))) { showToast('Usercode chỉ gồm chữ thường, số, gạch ngang, gạch dưới (tối đa 50 ký tự).', 'error'); return; }
+            const codes = list.map(a => a.code);
+            if (new Set(codes).size !== codes.length) { showToast('Có usercode bị trùng.', 'error'); return; }
+            try {
+                const { db, doc, setDoc, serverTimestamp } = await fsReady;
+                await setDoc(doc(db, 'settings', 'apps'), { apps: list, updatedAt: serverTimestamp(), updatedBy: currentAdmin ? currentAdmin.username : null });
+                appCatalog = list;
+                appRows = list.map(a => ({ ...a, saved: true }));
+                await addAuditLog('Cập nhật danh mục ứng dụng', 'Thành công');
+                showToast('Đã lưu danh mục ứng dụng!', 'success');
+                renderAppPresets(); renderAppList(); renderAccountsTable(); renderPlansTab(); renderRenewals();
+            } catch (err) {
+                console.error(err);
+                showToast('Lỗi khi lưu danh mục: ' + (err.message || err), 'error');
+            }
+        }
+
         // --- XEM MẬT KHẨU (theo yêu cầu: lưu dạng chữ thường ở trường "password") ---
         // CẢNH BÁO: khi rules Firestore còn mở, ai có link web cũng đọc được trường này.
         // Đăng nhập vẫn kiểm tra bằng passwordHash; trường password chỉ để admin xem lại.
@@ -1629,7 +1791,7 @@
             document.getElementById('renewal-list').innerHTML = renewals.map(r => {
                 const acc = accounts.find(a => a.id === r.username);
                 const m = acc && acc.memberships.find(x => x.code === r.usercode);
-                const cur = !m ? '<span class="text-rose-600">User không còn usercode này</span>'
+                const cur = !m ? '<span class="text-rose-600">User không còn ứng dụng này</span>'
                     : `Hiện tại: ${m.plan === 'premium' ? 'Premium ' + (m.planExpiresAt ? 'đến ' + fmtDay(m.planExpiresAt) : 'không giới hạn') : 'Free'} · Free ${m.freeExpiresAt ? 'đến ' + fmtDay(m.freeExpiresAt) : 'không giới hạn'}`;
                 const when = r.createdAt?.seconds ? formatDateTime(new Date(r.createdAt.seconds * 1000)) : '';
                 return `
@@ -1637,7 +1799,7 @@
                     <div class="flex-1 min-w-0">
                         <div class="text-sm"><b class="text-slate-900 dark:text-white">${escapeHtml(acc ? acc.fullName : r.displayName || r.username)}</b>
                             <span class="text-slate-500">@${escapeHtml(r.username)}</span> ·
-                            <span class="font-mono text-xs px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700">${escapeHtml(r.usercode)}</span>
+                            <b class="text-indigo-600 dark:text-indigo-400">${escapeHtml(appName(r.usercode))}</b> <span class="font-mono text-xs px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700">${escapeHtml(r.usercode)}</span>
                             xin gia hạn <b class="${r.type === 'premium' ? 'text-amber-600' : 'text-emerald-600'}">${r.type === 'premium' ? '★ Premium' : 'Free'} ${Number(r.months) || 0} tháng</b></div>
                         <div class="text-xs text-slate-500 mt-0.5">${cur}${when ? ' · Gửi lúc ' + when : ''}</div>
                         ${r.note ? `<div class="text-xs text-slate-600 dark:text-slate-300 mt-1 italic">"${escapeHtml(r.note)}"</div>` : ''}
@@ -1686,8 +1848,8 @@
             accounts = snap.docs.map(d => docToAccount(d.id, d.data()))
                 .sort((a, b) => a.fullName.localeCompare(b.fullName, 'vi'));
             await autoLockExpired();
-            const codes = [...new Set(accounts.flatMap(a => a.usercodes))].sort();
-            document.getElementById('usercode-presets').innerHTML = codes.map(c => `<option value="${escapeHtml(c)}"></option>`).join('');
+            renderAppPresets();
+            renderAppList();
             updateDashboardStats();
             renderAccountsTable();
             renderPlansTab();
@@ -1723,7 +1885,7 @@
             initChart();
             try {
                 if (!(await verifyAdmin())) return;
-                await Promise.all([loadAccounts(), loadAuditLogs(), loadFeatureCatalog()]);
+                await Promise.all([loadAccounts(), loadAuditLogs(), loadFeatureCatalog(), loadAppCatalog()]);
             } catch (err) {
                 console.error(err);
                 showToast('Không kết nối được Firestore: ' + (err.message || err), 'error');
@@ -1899,7 +2061,7 @@
                                     acc.phone.includes(search) ||
                                     acc.username.toLowerCase().includes(search) ||
                                     acc.email.toLowerCase().includes(search) ||
-                                    acc.usercodes.some(c => c.includes(search));
+                                    acc.usercodes.some(c => c.includes(search) || appName(c).toLowerCase().includes(search));
                 const matchRole = roleFilter === 'ALL' || acc.role === roleFilter;
                 const matchStatus = statusFilter === 'ALL' || acc.status === statusFilter;
                 return matchSearch && matchRole && matchStatus;
@@ -2021,7 +2183,7 @@
                 </div>
                 ${item('Vai trò', getRoleBadge(acc.role))}
                 ${item('Trạng thái', acc.status === 'active' ? '<span class="text-emerald-600">Đang hoạt động</span>' : `<span class="text-rose-600">Đã bị khóa${acc.lockReason === 'free-expired' ? ' (tự khóa do hết hạn Free)' : ''}</span>`)}
-                ${item('Usercode &amp; gói', `<span class="flex flex-wrap gap-1">${membershipsSummaryHtml(acc)}</span>`)}
+                ${item('Ứng dụng &amp; gói', `<span class="flex flex-wrap gap-1">${membershipsSummaryHtml(acc)}</span>`)}
                 ${item('Điện thoại', acc.phone ? escapeHtml(acc.phone) : '-')}
                 ${item('Ngày tạo', acc.createdAt)}
                 ${item('Đăng nhập gần nhất', lastLogin)}`;

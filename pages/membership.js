@@ -101,6 +101,19 @@ export async function loadFeatureCatalog() {
   return DEFAULT_FEATURES;
 }
 
+// Danh mục ứng dụng (settings/apps): mỗi usercode là 1 ứng dụng web có tên và mô tả.
+// Trả về map { code: { name, description } }
+let appsPromise = null;
+export function loadAppCatalog() {
+  if (!appsPromise) {
+    appsPromise = getDoc(doc(db, 'settings', 'apps'))
+      .then(snap => Object.fromEntries((snap.exists() && Array.isArray(snap.data().apps) ? snap.data().apps : [])
+        .map(a => [a.code, { name: a.name || a.code, description: a.description || '' }])))
+      .catch(e => { console.warn('Không đọc được danh mục ứng dụng', e); return {}; });
+  }
+  return appsPromise;
+}
+
 // Lấy tiêu đề <title> của trang usercode để hiển thị tên web (null nếu chưa có trang)
 export async function fetchPageTitle(code) {
   try {

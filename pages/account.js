@@ -6,7 +6,7 @@
 import {
   doc, getDoc, updateDoc, addDoc, collection, getDocs, query, where, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
-import { db, setSession, getMemberships, planInfo, fmtDay, fetchPageTitle, pageUrl, siteUrl, logout } from './membership.js';
+import { db, setSession, getMemberships, planInfo, fmtDay, fetchPageTitle, loadAppCatalog, pageUrl, siteUrl, logout } from './membership.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -48,6 +48,7 @@ const CSS = `
 .acp-badge.active { background: #fef3c7; color: #92400e; } .acp-badge.free { background: #e2e8f0; color: #334155; }
 .acp-badge.expired { background: #ffedd5; color: #9a3412; } .acp-badge.locked { background: #e11d48; color: #fff; }
 .acp-badge.pending { background: #e0e7ff; color: #3730a3; }
+.acp-desc { margin: 6px 0 0; font-size: 13px; color: #475569; }
 .acp-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 6px 14px; margin-top: 10px; font-size: 13px; color: #475569; }
 .acp-rows b { color: #0f172a; }
 .acp-bar { height: 6px; background: #e2e8f0; border-radius: 6px; margin-top: 10px; overflow: hidden; } .acp-bar > i { display: block; height: 100%; background: #f59e0b; }
@@ -98,7 +99,7 @@ export async function openPanel(tab = 'info') {
       <div class="acp-tabs">
         <button type="button" class="acp-tab" data-tab="info">👤 Thông tin cá nhân</button>
         <button type="button" class="acp-tab" data-tab="pass">🔑 Mật khẩu</button>
-        <button type="button" class="acp-tab" data-tab="sites">🌐 Web &amp; hạn sử dụng</button>
+        <button type="button" class="acp-tab" data-tab="sites">🧩 Ứng dụng &amp; hạn sử dụng</button>
       </div>
       <div class="acp-body"></div>
     </div>`;
@@ -202,9 +203,10 @@ async function renderSites(body) {
   body.innerHTML = '<p class="acp-hint">Đang tải...</p>';
   const memberships = getMemberships(user);
   if (!memberships.length) {
-    body.innerHTML = '<p class="acp-hint">Tài khoản chưa được đăng ký web nào. Vui lòng liên hệ Admin.</p>';
+    body.innerHTML = '<p class="acp-hint">Tài khoản chưa được đăng ký ứng dụng nào. Vui lòng liên hệ Admin.</p>';
     return;
   }
+  const apps = await loadAppCatalog();
   await Promise.all(memberships.filter(m => !(m.code in titles)).map(async m => { titles[m.code] = await fetchPageTitle(m.code); }));
   let requests = [];
   try {
@@ -215,10 +217,11 @@ async function renderSites(body) {
   const lastDone = code => requests.filter(r => r.usercode === code && r.status !== 'pending')
     .sort((a, b) => (b.handledAt?.seconds || 0) - (a.handledAt?.seconds || 0))[0];
 
-  body.innerHTML = `<p class="acp-hint">Gói và hạn dùng tính riêng cho từng web. Muốn gia hạn, bấm "Yêu cầu gia hạn" để gửi cho Admin duyệt.</p>` +
+  body.innerHTML = `<p class="acp-hint">Gói và hạn dùng tính riêng cho từng ứng dụng. Muốn gia hạn, bấm "Yêu cầu gia hạn" để gửi cho Admin duyệt.</p>` +
     memberships.map(m => {
       const info = planInfo(m);
       const title = titles[m.code];
+      const app = apps[m.code];
       const cur = m.code === opts.currentCode;
       const p = pending(m.code);
       const done = lastDone(m.code);
@@ -232,14 +235,15 @@ async function renderSites(body) {
       return `
       <div class="acp-site ${cur ? 'cur' : ''} ${info.state === 'locked' ? 'lock' : ''}" data-code="${esc(m.code)}">
         <div class="acp-site-top">
-          <h3>${esc(title || m.code)}</h3><code>${esc(m.code)}</code>
+          <h3>🧩 ${esc((app && app.name) || title || m.code)}</h3><code title="Usercode (tên file html)">${esc(m.code)}</code>
           <span class="acp-badge ${info.state}">${badgeTxt}</span>
           ${p ? '<span class="acp-badge pending">Đang chờ duyệt gia hạn</span>' : ''}
           <span class="sp"></span>
           ${cur ? '<span class="acp-hint" style="margin:0">Đang mở</span>'
-            : `<button type="button" class="acp-btn sm ghost" data-go ${!title || info.state === 'locked' ? 'disabled' : ''}>Chuyển sang web này</button>`}
+            : `<button type="button" class="acp-btn sm ghost" data-go ${!title || info.state === 'locked' ? 'disabled' : ''}>Mở ứng dụng này</button>`}
           <button type="button" class="acp-btn sm" data-renew ${p ? 'disabled' : ''}>Yêu cầu gia hạn</button>
         </div>
+        ${app && app.description ? `<p class="acp-desc">${esc(app.description)}</p>` : ''}
         <div class="acp-rows">
           <span>Gói hiện tại: <b>${m.plan === 'premium' ? 'Premium' : 'Free'}</b></span>
           ${m.plan === 'premium' ? `<span>Premium: <b>${m.planStartAt ? fmtDay(m.planStartAt) : '?'} → ${m.planExpiresAt ? fmtDay(m.planExpiresAt) : 'không giới hạn'}</b></span>` : ''}
@@ -262,7 +266,7 @@ async function renderSites(body) {
         </div>
       </div>`;
     }).join('') +
-    `<div class="acp-actions"><a class="acp-btn ghost" style="text-decoration:none" href="${siteUrl('chon-trang.html')}">Xem tất cả web</a><button type="button" class="acp-btn ghost" data-logout-btn>Đăng xuất</button></div>`;
+    `<div class="acp-actions"><a class="acp-btn ghost" style="text-decoration:none" href="${siteUrl('chon-trang.html')}">Xem tất cả ứng dụng</a><button type="button" class="acp-btn ghost" data-logout-btn>Đăng xuất</button></div>`;
 
   body.querySelector('[data-logout-btn]').addEventListener('click', logout);
   body.querySelectorAll('.acp-site').forEach(card => {

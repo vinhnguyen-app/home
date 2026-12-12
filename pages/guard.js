@@ -12,7 +12,7 @@
 // - Bấm vào tên user trên header (hoặc phần tử data-account-settings) để mở cài đặt tài khoản (account.js).
 import {
   getSession, setSession, logout, isAdmin, getMemberships, planInfo, fmtDay,
-  loadUser, loadFeatureCatalog, fetchPageTitle, pageUrl, siteUrl
+  loadUser, loadFeatureCatalog, fetchPageTitle, loadAppCatalog, pageUrl, siteUrl
 } from './membership.js';
 import { initAccountPanel } from './account.js';
 
@@ -85,15 +85,16 @@ async function injectSwitcher(memberships) {
   if (memberships.length < 2) return;
   const host = document.querySelector('[data-web-switcher]') || document.querySelector('header .who') || document.querySelector('header');
   if (!host) return;
-  const titles = await Promise.all(memberships.map(m => fetchPageTitle(m.code)));
+  const [titles, apps] = await Promise.all([Promise.all(memberships.map(m => fetchPageTitle(m.code))), loadAppCatalog()]);
   const wrap = document.createElement('div');
   wrap.className = 'web-switcher';
   const sel = document.createElement('select');
-  sel.title = 'Chuyển sang web khác';
+  sel.title = 'Chuyển sang ứng dụng khác';
   memberships.forEach((m, i) => {
     const opt = document.createElement('option');
     opt.value = m.code;
-    opt.textContent = (titles[i] || m.code) + (titles[i] ? '' : ' (chưa có trang)');
+    opt.textContent = ((apps[m.code] && apps[m.code].name) || titles[i] || m.code) + (titles[i] ? '' : ' (chưa có trang)');
+    if (apps[m.code] && apps[m.code].description) opt.title = apps[m.code].description;
     opt.disabled = !titles[i] && m.code !== PAGE_USERCODE;
     opt.selected = m.code === PAGE_USERCODE;
     sel.appendChild(opt);
@@ -104,7 +105,7 @@ async function injectSwitcher(memberships) {
   });
   const all = document.createElement('a');
   all.href = siteUrl('chon-trang.html');
-  all.textContent = 'Tất cả web';
+  all.textContent = 'Tất cả ứng dụng';
   wrap.append('🔀', sel, all);
   host.prepend(wrap);
 }
