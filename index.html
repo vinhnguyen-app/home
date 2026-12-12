@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Aurora Glass — Đăng Nhập & Firestore Auth</title>
+  <title>Aurora Glass — Đăng nhập</title>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
@@ -1027,6 +1027,7 @@
       border-radius: 16px; padding: 16px 12px; font-size: 12.5px; color: var(--text-muted);
     }
     .dash-card strong { display: block; margin-top: 4px; font-size: 15px; color: var(--text-main); }
+
   </style>
 </head>
 <body>
@@ -1213,7 +1214,7 @@
         <div class="options-row">
           <label class="remember-label">
             <input type="checkbox" id="rememberMe" checked />
-            <span>Ghi nhớ</span>
+            <span>Ghi nhớ phiên</span>
           </label>
         </div>
 
@@ -1778,6 +1779,25 @@
       }
     }
 
+
+
+    // Điều hướng sau đăng nhập: admin -> admin-page.html, user thường -> trang cá nhân
+    function isAdminUser(u) {
+      const v = u.isadmin !== undefined ? u.isadmin : u.isAdmin;
+      return v === true || String(v).trim().toLowerCase() === 'true';
+    }
+
+    function routeAfterLogin(u) {
+      if (isAdminUser(u)) {
+        try {
+          sessionStorage.setItem('aurora_session', JSON.stringify({ username: String(u.username).toLowerCase() }));
+        } catch (e) {}
+        window.location.href = 'admin-page.html';
+      } else {
+        showUserDashboard(u);
+      }
+    }
+
     submitBtn.addEventListener('mouseenter', () => {
       if (!isFormValid()) {
         evadeDirection *= -1;
@@ -1869,7 +1889,7 @@
           loginCard.classList.remove('portal-closing');
           loginCard.classList.add('portal-opening');
           launchConfetti();
-          setTimeout(() => showUserDashboard(userRecord), 3000);
+          setTimeout(() => routeAfterLogin(userRecord), 3000);
 
           setTimeout(() => {
             loginCard.classList.remove('portal-opening');
