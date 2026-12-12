@@ -51,7 +51,8 @@ export function getMemberships(u) {
     plan: m && m.plan === 'premium' ? 'premium' : 'free',
     planStartAt: (m && m.planStartAt) || '',
     planExpiresAt: (m && m.planExpiresAt) || '',
-    premiumFeatures: m && Array.isArray(m.premiumFeatures) ? m.premiumFeatures : []
+    premiumFeatures: m && Array.isArray(m.premiumFeatures) ? m.premiumFeatures : [],
+    freeExpiresAt: (m && m.freeExpiresAt) || ''   // hạn dùng gói Free; trống = không giới hạn
   });
   let list = [];
   if (u && u.memberships && typeof u.memberships === 'object') list = Object.entries(u.memberships).map(([c, m]) => norm(c, m));
@@ -65,13 +66,28 @@ export function todayStr() {
 }
 export const fmtDay = s => s ? s.split('-').reverse().join('/') : '';
 
-// Trạng thái gói của 1 đăng ký: 'free' | 'active' | 'expired', kèm số ngày còn lại
+const daysTo = d => Math.ceil((new Date(d + 'T23:59:59') - new Date()) / 86400000);
+
+// Trạng thái gói của 1 đăng ký, kèm số ngày còn lại:
+//   'active'  Premium còn hạn
+//   'free'    đang dùng Free (chưa từng/không phải Premium)
+//   'expired' hết Premium, vẫn dùng Free
+//   'locked'  hết hạn Free và không còn Premium -> không được vào web này
 export function planInfo(m) {
-  if (!m || m.plan !== 'premium') return { state: 'free', daysLeft: null, text: 'Free' };
-  if (m.planExpiresAt && m.planExpiresAt < todayStr()) return { state: 'expired', daysLeft: 0, text: `Premium hết hạn ${fmtDay(m.planExpiresAt)}` };
-  const daysLeft = m.planExpiresAt ? Math.ceil((new Date(m.planExpiresAt + 'T23:59:59') - new Date()) / 86400000) : null;
-  return { state: 'active', daysLeft, text: m.planExpiresAt ? `Premium đến ${fmtDay(m.planExpiresAt)}` : 'Premium (không giới hạn)' };
+  const today = todayStr();
+  if (m && m.plan === 'premium' && (!m.planExpiresAt || m.planExpiresAt >= today)) {
+    const daysLeft = m.planExpiresAt ? daysTo(m.planExpiresAt) : null;
+    return { state: 'active', daysLeft, text: m.planExpiresAt ? `Premium đến ${fmtDay(m.planExpiresAt)}` : 'Premium (không giới hạn)' };
+  }
+  if (m && m.freeExpiresAt && m.freeExpiresAt < today) return { state: 'locked', daysLeft: 0, text: `Hết hạn sử dụng ${fmtDay(m.freeExpiresAt)}` };
+  const freeLeft = m && m.freeExpiresAt ? daysTo(m.freeExpiresAt) : null;
+  const freeText = m && m.freeExpiresAt ? `Free đến ${fmtDay(m.freeExpiresAt)}` : 'Free';
+  if (m && m.plan === 'premium') return { state: 'expired', daysLeft: freeLeft, text: `Premium hết hạn ${fmtDay(m.planExpiresAt)} · ${freeText}` };
+  return { state: 'free', daysLeft: freeLeft, text: freeText };
 }
+
+// Mọi usercode đều đã hết hạn Free -> tài khoản phải bị khóa
+export const allLocked = list => list.length > 0 && list.every(m => planInfo(m).state === 'locked');
 
 export async function loadUser(username) {
   const snap = await getDoc(doc(db, 'users', String(username).toLowerCase()));

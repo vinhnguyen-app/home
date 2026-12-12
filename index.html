@@ -1382,7 +1382,7 @@
           role: 'User',
           isadmin: false,
           usercode: '',
-          department: '',
+          phone: '',
           status: 'active',
           redirectUrl: '',
           notes: '',
@@ -1431,7 +1431,17 @@
           throw new Error('Mật khẩu không chính xác!');
         }
         if (userData.status === 'locked') {
-          throw new Error('Tài khoản đã bị khóa. Vui lòng liên hệ Admin!');
+          throw new Error(userData.lockReason === 'free-expired'
+            ? 'Tài khoản đã hết hạn sử dụng. Vui lòng liên hệ Admin để gia hạn!'
+            : 'Tài khoản đã bị khóa. Vui lòng liên hệ Admin!');
+        }
+        // Tự khóa: user thường có mọi usercode đều đã hết hạn gói Free (và không còn Premium)
+        const codes = getUsercodes(userData);
+        if (!isAdminUser(userData) && codes.length && codes.every(c => membershipLocked(userData, c))) {
+          try {
+            await updateDoc(userRef, { status: 'locked', lockReason: 'free-expired', lockedAt: serverTimestamp() });
+          } catch (e) { console.warn('Không ghi được trạng thái khóa', e); }
+          throw new Error('Tài khoản đã hết hạn sử dụng. Vui lòng liên hệ Admin để gia hạn!');
         }
 
         await updateDoc(userRef, {
@@ -1836,6 +1846,16 @@
       return [...new Set(codes.map(normalizeUsercode).filter(Boolean))].sort();
     }
 
+    // Đăng ký usercode đã hết hạn gói Free và không còn Premium hay chưa
+    function membershipLocked(u, code) {
+      const m = u.memberships && u.memberships[code];
+      if (!m) return false;
+      const d = new Date();
+      const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      if (m.plan === 'premium' && (!m.planExpiresAt || m.planExpiresAt >= today)) return false;
+      return !!m.freeExpiresAt && m.freeExpiresAt < today;
+    }
+
     // Thứ tự điều hướng sau khi đăng nhập:
     // 1. redirectUrl riêng của tài khoản (nếu admin có đặt)
     // 2. Admin -> admin-page.html
@@ -1843,7 +1863,9 @@
     // 4. Không có trang -> dashboard mặc định
     async function routeAfterLogin(u) {
       const username = String(u.username).toLowerCase();
-      const usercodes = getUsercodes(u);
+      const allCodes = getUsercodes(u);
+      // Chỉ tự vào thẳng các web còn hạn; web hết hạn vẫn hiện (bị khóa) ở trang chọn web
+      const usercodes = isAdminUser(u) ? allCodes : allCodes.filter(c => !membershipLocked(u, c));
       try {
         sessionStorage.setItem('aurora_session', JSON.stringify({
           username,
@@ -1856,7 +1878,7 @@
       } catch (e) {}
 
       let target = safeRedirectUrl(u.redirectUrl) || (isAdminUser(u) ? 'admin-page.html' : '');
-      if (!target && usercodes.length > 1) {
+      if (!target && allCodes.length > 1) {
         target = 'chon-trang.html';
       } else if (!target && usercodes.length === 1) {
         const page = USERCODE_PAGE_DIR + usercodes[0] + '.html';

@@ -126,6 +126,10 @@ if (!session || !session.username) {
       alert('Tài khoản của bạn không được đăng ký web này.');
       if (memberships.length) window.location.replace(siteUrl('chon-trang.html'));
       else logout();
+    } else if (!admin && planInfo(membership).state === 'locked') {
+      alert(`Web này đã hết hạn sử dụng (${fmtDay(membership.freeExpiresAt)}). Vui lòng liên hệ Admin để gia hạn.`);
+      if (memberships.some(m => planInfo(m).state !== 'locked')) window.location.replace(siteUrl('chon-trang.html'));
+      else logout();
     } else {
       setSession({ usercode: PAGE_USERCODE, usercodes: memberships.map(m => m.code) });
       const name = u.displayName || u.username;
@@ -133,7 +137,7 @@ if (!session || !session.username) {
       document.querySelectorAll('[data-user-username]').forEach(el => { el.textContent = '@' + (u.username || session.username); });
       document.querySelectorAll('[data-user-role]').forEach(el => { el.textContent = u.role || 'User'; });
       document.querySelectorAll('[data-user-usercode]').forEach(el => { el.textContent = PAGE_USERCODE; });
-      document.querySelectorAll('[data-user-department]').forEach(el => { el.textContent = u.department || '-'; });
+      document.querySelectorAll('[data-user-phone], [data-user-department]').forEach(el => { el.textContent = u.phone || '-'; });
       const catalog = await loadFeatureCatalog();
       window.userAccess = buildAccess(membership, catalog, admin);
       applyFeatureLocks(window.userAccess);

@@ -366,14 +366,8 @@
                                 </div>
 
                                 <div>
-                                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Phòng ban / Bộ phận</label>
-                                    <select id="new-department" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-300 dark:border-slate-600 focus:border-indigo-500 outline-none text-sm">
-                                        <option value="Kỹ thuật & IT">Kỹ thuật & IT</option>
-                                        <option value="Kinh doanh">Kinh doanh & CSKH</option>
-                                        <option value="Marketing">Marketing & Truyền thông</option>
-                                        <option value="Nhân sự">Hành chính & Nhân sự</option>
-                                        <option value="Ban Giám Đốc">Ban Giám Đốc</option>
-                                    </select>
+                                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Số điện thoại</label>
+                                    <input type="tel" id="new-phone" placeholder="VD: 0912 345 678" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-300 dark:border-slate-600 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm transition-all">
                                 </div>
 
                                 <div>
@@ -417,7 +411,15 @@
                                 <div>
                                     <p class="text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Chức năng cao cấp được dùng (khi còn hạn Premium)</p>
                                     <div id="new-features" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
-                                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Chức năng Free luôn dùng được, kể cả khi hết hạn. Để trống ngày hết hạn = không giới hạn.</p>
+                                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Chức năng Free dùng được kể cả khi hết Premium. Để trống ngày hết hạn = không giới hạn.</p>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <label class="text-sm font-medium text-slate-700 dark:text-slate-300">Hạn dùng gói Free</label>
+                                    <input type="date" id="new-free-expires" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-300 dark:border-slate-600 text-sm">
+                                    <button type="button" onclick="document.getElementById('new-free-expires').value = addMonths(todayStr(), 1)" class="px-2 py-0.5 text-xs rounded-lg bg-emerald-100 text-emerald-700">1 tháng</button>
+                                    <button type="button" onclick="document.getElementById('new-free-expires').value = addMonths(todayStr(), 3)" class="px-2 py-0.5 text-xs rounded-lg bg-emerald-100 text-emerald-700">3 tháng</button>
+                                    <button type="button" onclick="document.getElementById('new-free-expires').value = addMonths(todayStr(), 12)" class="px-2 py-0.5 text-xs rounded-lg bg-emerald-100 text-emerald-700">1 năm</button>
+                                    <span class="text-xs text-slate-500">Trống = không giới hạn. Quá hạn (và không còn Premium) thì web bị khóa; mọi web đều khóa thì tài khoản tự khóa.</span>
                                 </div>
                             </div>
 
@@ -508,7 +510,7 @@
                                     <tr class="bg-slate-50 dark:bg-slate-700/50 border-b border-slate-200 dark:border-slate-700 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                                         <th class="py-3.5 px-6">Người dùng</th>
                                         <th class="py-3.5 px-4">Vai trò</th>
-                                        <th class="py-3.5 px-4">Phòng ban</th>
+                                        <th class="py-3.5 px-4">Số điện thoại</th>
                                         <th class="py-3.5 px-4">Trạng thái</th>
                                         <th class="py-3.5 px-4">Ngày tạo</th>
                                         <th class="py-3.5 px-4 hidden xl:table-cell">Đăng nhập gần nhất</th>
@@ -543,7 +545,7 @@
                     </div>
 
                     <!-- Thẻ tổng quan, bấm để lọc -->
-                    <div class="grid grid-cols-2 lg:grid-cols-5 gap-3" id="plan-summary"></div>
+                    <div class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3" id="plan-summary"></div>
 
                     <!-- Thanh công cụ -->
                     <div class="bg-white dark:bg-slate-800 p-3 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col lg:flex-row lg:items-center gap-3">
@@ -557,6 +559,8 @@
                             <button type="button" onclick="bulkPlan('extend', 3)" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-medium">+3 tháng</button>
                             <button type="button" onclick="bulkPlan('extend', 12)" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-medium">+1 năm</button>
                             <button type="button" onclick="bulkPlan('unlimited')" class="px-2.5 py-1.5 rounded-lg bg-slate-700 text-white text-xs font-medium">Không giới hạn</button>
+                            <button type="button" onclick="bulkPlan('free-extend', 1)" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-medium">Free +1 tháng</button>
+                            <button type="button" onclick="bulkPlan('free-extend', 12)" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-medium">Free +1 năm</button>
                             <button type="button" onclick="bulkPlan('free')" class="px-2.5 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-600 text-slate-700 dark:text-slate-100 text-xs font-medium">Chuyển về Free</button>
                         </div>
                     </div>
@@ -816,14 +820,8 @@
                 </div>
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Phòng ban</label>
-                        <select id="edit-department" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none">
-                            <option value="Kỹ thuật & IT">Kỹ thuật & IT</option>
-                            <option value="Kinh doanh">Kinh doanh & CSKH</option>
-                            <option value="Marketing">Marketing & Truyền thông</option>
-                            <option value="Nhân sự">Hành chính & Nhân sự</option>
-                            <option value="Ban Giám Đốc">Ban Giám Đốc</option>
-                        </select>
+                        <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Số điện thoại</label>
+                        <input type="tel" id="edit-phone" placeholder="VD: 0912 345 678" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none focus:border-indigo-500">
                     </div>
                     <div>
                         <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Trạng thái</label>
@@ -910,9 +908,12 @@
         //   usercodes (mảng mã web mà user được vào, mỗi mã -> trang pages/<usercode>.html),
         //   memberships (map theo usercode): { "<usercode>": { plan ('free' | 'premium'),
         //       planStartAt, planExpiresAt (chuỗi 'YYYY-MM-DD', trống = không giới hạn),
-        //       premiumFeatures (mảng mã chức năng cao cấp được bật), addedAt } }
+        //       premiumFeatures (mảng mã chức năng cao cấp được bật),
+        //       freeExpiresAt (hạn dùng gói Free; quá hạn và không còn Premium -> khóa web này), addedAt } }
+        //   Khi mọi usercode của user đều hết hạn Free -> tài khoản tự khóa (status 'locked', lockReason 'free-expired').
         //   -> gói & thời hạn tính theo từng cặp user + usercode.
-        //   department, status ('active' | 'locked'), redirectUrl (trang đích sau đăng nhập),
+        //   phone (số điện thoại), status ('active' | 'locked'), lockReason ('free-expired' khi tự khóa),
+        //   redirectUrl (trang đích sau đăng nhập),
         //   notes, createdAt, updatedAt, lastLoginAt, createdBy
         // Collection "auditLogs": { action, actor, actorUsername, status, createdAt }
         const FIREBASE_CONFIG = {
@@ -968,6 +969,7 @@
                 planStartAt: (m && m.planStartAt) || '',
                 planExpiresAt: (m && m.planExpiresAt) || '',
                 premiumFeatures: m && Array.isArray(m.premiumFeatures) ? [...m.premiumFeatures] : [],
+                freeExpiresAt: (m && m.freeExpiresAt) || '',
                 addedAt: (m && m.addedAt) || ''
             };
         }
@@ -983,7 +985,7 @@
         function membershipsToFirestore(list) {
             const map = {};
             list.forEach(m => {
-                map[m.code] = { plan: m.plan, planStartAt: m.planStartAt, planExpiresAt: m.planExpiresAt, premiumFeatures: m.premiumFeatures, addedAt: m.addedAt || todayStr() };
+                map[m.code] = { plan: m.plan, planStartAt: m.planStartAt, planExpiresAt: m.planExpiresAt, premiumFeatures: m.premiumFeatures, freeExpiresAt: m.freeExpiresAt || '', addedAt: m.addedAt || todayStr() };
             });
             return map;
         }
@@ -1001,10 +1003,11 @@
             if (!acc.memberships.length) return '<span class="text-[11px] text-slate-400">Chưa có usercode</span>';
             return acc.memberships.map(m => {
                 const st = planState(m);
+                if (st === 'locked') return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-medium bg-rose-600 text-white border-rose-600"><i class="fa-solid fa-lock"></i>${escapeHtml(m.code)} · đã khóa</span>`;
                 const cls = st === 'active' ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/30'
                     : st === 'expired' ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:border-rose-500/30'
                     : 'bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:border-slate-600';
-                const label = st === 'active' ? `★ ${m.planExpiresAt ? fmtDay(m.planExpiresAt) : '∞'}` : st === 'expired' ? 'hết hạn' : 'Free';
+                const label = st === 'active' ? `★ ${m.planExpiresAt ? fmtDay(m.planExpiresAt) : '∞'}` : st === 'expired' ? 'hết Premium' : `Free${m.freeExpiresAt ? ' ' + fmtDay(m.freeExpiresAt) : ''}`;
                 return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-medium ${cls}"><i class="fa-solid fa-building"></i>${escapeHtml(m.code)} · ${label}</span>`;
             }).join(' ');
         }
@@ -1018,7 +1021,8 @@
                 email: d.email || '',
                 role: isTrue(d.isadmin ?? d.isAdmin) ? 'Admin' : normalizeRole(d.role),
                 memberships: readMemberships(d),
-                department: d.department || '-',
+                phone: d.phone || '',
+                lockReason: d.lockReason || '',
                 status: d.status === 'locked' ? 'locked' : 'active',
                 redirectUrl: d.redirectUrl || '',
                 notes: d.notes || '',
@@ -1057,10 +1061,23 @@
             return dateStr ? dateStr.split('-').reverse().join('/') : '';
         }
         // 'none' | 'active' | 'expired'
-        function planState(acc) {
-            if (acc.plan !== 'premium') return 'none';
-            if (acc.planExpiresAt && acc.planExpiresAt < todayStr()) return 'expired';
-            return 'active';
+        // 'active' (Premium còn hạn) | 'none' (đang dùng Free) | 'expired' (hết Premium, còn Free)
+        // | 'locked' (hết hạn Free và không còn Premium -> không vào được web này)
+        function planState(m) {
+            const today = todayStr();
+            if (m.plan === 'premium' && (!m.planExpiresAt || m.planExpiresAt >= today)) return 'active';
+            if (m.freeExpiresAt && m.freeExpiresAt < today) return 'locked';
+            return m.plan === 'premium' ? 'expired' : 'none';
+        }
+        const allLocked = acc => acc.memberships.length > 0 && acc.memberships.every(m => planState(m) === 'locked');
+        function freeDaysLeft(m) {
+            if (!m.freeExpiresAt) return null;
+            return Math.ceil((new Date(m.freeExpiresAt + 'T23:59:59') - new Date()) / 86400000);
+        }
+        function extendFree(m, months) {
+            const from = m.freeExpiresAt && m.freeExpiresAt >= todayStr() ? m.freeExpiresAt : todayStr();
+            m.freeExpiresAt = addMonths(from, months);
+            return m;
         }
         function planBadge(acc) {
             const st = planState(acc);
@@ -1134,7 +1151,7 @@
             const isP = m.plan === 'premium';
             const inp = 'px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none focus:border-indigo-500';
             return `
-            <div class="p-4 rounded-xl border ${isP ? 'border-amber-300 bg-amber-50/40 dark:border-amber-500/40 dark:bg-amber-500/5' : 'border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-700/30'} space-y-3">
+            <div class="p-4 rounded-xl border ${planState(m) === 'locked' ? 'border-rose-400 bg-rose-50/50 dark:border-rose-500/50 dark:bg-rose-500/5' : isP ? 'border-amber-300 bg-amber-50/40 dark:border-amber-500/40 dark:bg-amber-500/5' : 'border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-700/30'} space-y-3">
                 <div class="flex flex-wrap items-center gap-3">
                     <div class="flex items-center gap-2">
                         <i class="fa-solid fa-building text-slate-400"></i>
@@ -1162,7 +1179,24 @@
                     <span class="text-xs text-slate-500 mr-1">Chức năng:</span>
                     ${featureChipsHtml(m.premiumFeatures, key => `editMembershipFeature(${i}, '${key}')`)}
                 </div>` : '<p class="text-xs text-slate-400">Chỉ dùng chức năng Free trên web này.</p>'}
+                ${freeRowHtml(m, `editMemberships[${i}].freeExpiresAt=this.value; renderEditMemberships()`, n => `editMembershipFree(${i}, ${n})`, `editMemberships[${i}].freeExpiresAt=''; renderEditMemberships()`)}
             </div>`;
+        }
+        // Dòng "Hạn dùng Free": ô ngày + nút gia hạn. setFn(value) / extFn(months) trả về chuỗi onclick
+        function freeRowHtml(m, onDate, onExtend, onClear) {
+            const d = freeDaysLeft(m);
+            const st = planState(m);
+            const note = !m.freeExpiresAt ? '<span class="text-[11px] text-emerald-600 font-semibold">Free không giới hạn</span>'
+                : st === 'locked' ? `<span class="text-[11px] text-rose-600 font-semibold">Hết hạn Free ${Math.abs(d)} ngày trước – đã khóa</span>`
+                : `<span class="text-[11px] ${d <= 7 ? 'text-orange-600' : 'text-slate-500'} font-semibold">Free còn ${d} ngày</span>`;
+            return `
+                <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500 p-2 rounded-lg bg-slate-50 dark:bg-slate-700/40">
+                    <span class="font-medium">${m.plan === 'premium' ? 'Sau khi hết Premium, dùng Free đến' : 'Hạn dùng Free'}:</span>
+                    <input type="date" value="${m.freeExpiresAt || ''}" onchange="${onDate}" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-xs text-slate-800 dark:text-slate-100">
+                    ${[1, 3, 12].map(n => `<button type="button" onclick="${onExtend(n)}" class="${CHIP} border-slate-300 text-slate-600 hover:bg-white dark:border-slate-600 dark:text-slate-300">+${n === 12 ? '1 năm' : n + ' tháng'}</button>`).join('')}
+                    <button type="button" onclick="${onClear}" class="${CHIP} border-slate-300 text-slate-600 hover:bg-white dark:border-slate-600 dark:text-slate-300">Không giới hạn</button>
+                    ${note}
+                </div>`;
         }
         function featureChipsHtml(selected, onclickFn) {
             const premium = featureCatalog.filter(f => f.tier === 'premium');
@@ -1191,6 +1225,7 @@
         }
         function editMembershipPlan(i, plan) { setMembershipPlan(editMemberships[i], plan); renderEditMemberships(); }
         function editMembershipExtend(i, months) { extendMembership(editMemberships[i], months); renderEditMemberships(); }
+        function editMembershipFree(i, months) { extendFree(editMemberships[i], months); renderEditMemberships(); }
         function editMembershipFeature(i, key) {
             const set = new Set(editMemberships[i].premiumFeatures);
             set.has(key) ? set.delete(key) : set.add(key);
@@ -1218,6 +1253,7 @@
             const st = planState(m);
             if (st === 'none') return 'free';
             if (st === 'expired') return 'expired';
+            if (st === 'locked') return 'locked';
             const d = daysLeft(m);
             return d !== null && d <= 7 ? 'soon' : 'active';
         }
@@ -1229,13 +1265,14 @@
 
         function renderPlanSummary() {
             const pairs = allPairs();
-            const counts = { all: pairs.length, active: 0, soon: 0, expired: 0, free: 0, none: accounts.filter(a => !a.memberships.length).length };
+            const counts = { all: pairs.length, active: 0, soon: 0, expired: 0, free: 0, locked: 0, none: accounts.filter(a => !a.memberships.length).length };
             pairs.forEach(({ m }) => counts[planBucket(m)]++);
             const cards = [
                 ['all', 'Tất cả đăng ký (user + usercode)', counts.all, 'fa-layer-group', 'text-slate-600 bg-slate-100 dark:bg-slate-700 dark:text-slate-200'],
                 ['active', 'Premium còn hạn', counts.active + counts.soon, 'fa-crown', 'text-amber-600 bg-amber-50 dark:bg-amber-500/10'],
                 ['soon', 'Sắp hết hạn (≤ 7 ngày)', counts.soon, 'fa-hourglass-half', 'text-orange-600 bg-orange-50 dark:bg-orange-500/10'],
-                ['expired', 'Đã hết hạn', counts.expired, 'fa-circle-exclamation', 'text-rose-600 bg-rose-50 dark:bg-rose-500/10'],
+                ['expired', 'Hết Premium (còn Free)', counts.expired, 'fa-circle-exclamation', 'text-rose-600 bg-rose-50 dark:bg-rose-500/10'],
+                ['locked', 'Hết hạn Free – đã khóa', counts.locked, 'fa-lock', 'text-white bg-rose-600'],
                 ['none', 'User chưa có usercode', counts.none, 'fa-user-slash', 'text-slate-500 bg-slate-100 dark:bg-slate-700']
             ];
             document.getElementById('plan-summary').innerHTML = cards.map(([k, label, n, icon, cls]) => `
@@ -1247,12 +1284,13 @@
                     <p class="text-2xl font-bold text-slate-900 dark:text-white mt-1">${n}</p>
                 </button>`).join('');
             const badge = document.getElementById('sidebar-expired-count');
-            badge.textContent = counts.expired;
-            badge.classList.toggle('hidden', counts.expired === 0);
+            badge.textContent = counts.expired + counts.locked;
+            badge.classList.toggle('hidden', counts.expired + counts.locked === 0);
         }
 
         function planStatusHtml(m) {
             const st = planState(m);
+            if (st === 'locked') return '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-600 text-white"><i class="fa-solid fa-lock mr-1"></i>Hết hạn Free – đã khóa</span>';
             if (st === 'none') return '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">Gói Free</span>';
             if (st === 'expired') return `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300">Hết hạn ${Math.abs(daysLeft(m))} ngày trước</span>`;
             const d = daysLeft(m);
@@ -1260,7 +1298,7 @@
             return `<span class="px-2.5 py-1 rounded-full text-xs font-semibold ${d <= 7 ? 'bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'}">Còn ${d} ngày</span>`;
         }
         function planProgressHtml(m) {
-            if (planState(m) === 'none' || !m.planExpiresAt) return '';
+            if (m.plan !== 'premium' || !m.planExpiresAt) return '';
             const start = m.planStartAt ? new Date(m.planStartAt + 'T00:00:00') : null;
             const end = new Date(m.planExpiresAt + 'T23:59:59');
             let pct = 100;
@@ -1275,7 +1313,7 @@
             const key = pairKey(acc.id, m.code);
             const args = `'${id}', '${code}'`;
             return `
-            <div class="bg-white dark:bg-slate-800 rounded-2xl border ${planSelected.has(key) ? 'border-indigo-500' : 'border-slate-200 dark:border-slate-700'} shadow-sm p-4 space-y-3">
+            <div class="bg-white dark:bg-slate-800 rounded-2xl border ${planSelected.has(key) ? 'border-indigo-500' : planState(m) === 'locked' ? 'border-rose-400' : 'border-slate-200 dark:border-slate-700'} shadow-sm p-4 space-y-3">
                 <div class="flex items-center gap-3">
                     <input type="checkbox" ${planSelected.has(key) ? 'checked' : ''} onchange="togglePlanSelect('${escapeHtml(key)}', this.checked)" class="w-4 h-4 rounded border-slate-300" title="Chọn để chỉnh hàng loạt">
                     <img src="https://ui-avatars.com/api/?name=${encodeURIComponent(acc.fullName)}&background=random&color=fff" class="w-9 h-9 rounded-xl">
@@ -1309,6 +1347,7 @@
                     <span class="text-xs text-slate-500 mr-1">Chức năng:</span>
                     ${featureChipsHtml(m.premiumFeatures, k => `toggleFeature(${args}, '${k}')`)}
                 </div>` : '<p class="text-xs text-slate-400">Chỉ dùng được các chức năng Free trên web này. Bấm ★ Premium để nâng cấp.</p>'}
+                ${freeRowHtml(m, `savePlan(${args}, { freeExpiresAt: this.value })`, n => `quickExtendFree(${args}, ${n})`, `savePlan(${args}, { freeExpiresAt: '' })`)}
             </div>`;
         }
         function noCodeCardHtml(acc) {
@@ -1353,9 +1392,18 @@
 
         // Lưu gói của 1 cặp user + usercode lên Firestore
         async function saveMemberships(acc, list, logText, silent = false) {
-            const { db, doc, updateDoc, serverTimestamp } = await fsReady;
-            await updateDoc(doc(db, 'users', acc.id), { ...(await membershipUpdate(list)), updatedAt: serverTimestamp() });
+            const { db, doc, updateDoc, serverTimestamp, deleteField } = await fsReady;
+            const data = { ...(await membershipUpdate(list)), updatedAt: serverTimestamp() };
+            // Tự mở khóa nếu tài khoản bị khóa do hết hạn Free và nay đã được gia hạn
+            const unlock = acc.status === 'locked' && acc.lockReason === 'free-expired' && !allLocked({ memberships: list });
+            if (unlock) Object.assign(data, { status: 'active', lockReason: deleteField(), lockedAt: deleteField() });
+            await updateDoc(doc(db, 'users', acc.id), data);
             acc.memberships = list;
+            if (unlock) {
+                acc.status = 'active'; acc.lockReason = '';
+                await addAuditLog(`Tự mở khóa tài khoản ${acc.id} (đã gia hạn)`, 'Thành công');
+                updateDashboardStats();
+            }
             if (!silent && logText) await addAuditLog(logText, 'Thành công');
         }
         async function changeMembership(id, code, mutate, silent = false) {
@@ -1379,6 +1427,7 @@
         const savePlan = (id, code, changes, silent) => changeMembership(id, code, m => Object.assign(m, changes), silent);
         const setPlan = (id, code, plan) => changeMembership(id, code, m => setMembershipPlan(m, plan));
         const quickExtend = (id, code, months) => changeMembership(id, code, m => extendMembership(m, months));
+        const quickExtendFree = (id, code, months) => changeMembership(id, code, m => extendFree(m, months));
         const toggleFeature = (id, code, key) => changeMembership(id, code, m => {
             const set = new Set(m.premiumFeatures);
             set.has(key) ? set.delete(key) : set.add(key);
@@ -1388,13 +1437,14 @@
         async function bulkPlan(action, months) {
             const keys = [...planSelected];
             if (!keys.length) return;
-            const label = { extend: `gia hạn +${months} tháng`, unlimited: 'đặt Premium không giới hạn', free: 'chuyển về Free' }[action];
+            const label = { extend: `gia hạn +${months} tháng`, unlimited: 'đặt Premium không giới hạn', free: 'chuyển về Free', 'free-extend': `gia hạn Free +${months} tháng` }[action];
             if (!confirm(`Áp dụng "${label}" cho ${keys.length} đăng ký?`)) return;
             for (const key of keys) {
                 const [id, code] = key.split('|');
                 await changeMembership(id, code, m => {
                     if (action === 'extend') extendMembership(m, months);
                     else if (action === 'unlimited') { setMembershipPlan(m, 'premium'); m.planExpiresAt = ''; }
+                    else if (action === 'free-extend') extendFree(m, months);
                     else m.plan = 'free';
                 }, true);
             }
@@ -1526,11 +1576,27 @@
             return true;
         }
 
+        // Tự khóa các tài khoản (không phải admin) có mọi usercode đều đã hết hạn Free
+        async function autoLockExpired() {
+            const targets = accounts.filter(a => a.role !== 'Admin' && a.status === 'active' && allLocked(a));
+            if (!targets.length) return;
+            const { db, doc, updateDoc, serverTimestamp } = await fsReady;
+            for (const a of targets) {
+                try {
+                    await updateDoc(doc(db, 'users', a.id), { status: 'locked', lockReason: 'free-expired', lockedAt: serverTimestamp() });
+                    a.status = 'locked'; a.lockReason = 'free-expired';
+                    await addAuditLog(`Tự khóa tài khoản ${a.id} (hết hạn gói Free)`, 'Thành công');
+                } catch (err) { console.warn('Không tự khóa được', a.id, err); }
+            }
+            showToast(`Đã tự khóa ${targets.length} tài khoản hết hạn gói Free.`, 'warning');
+        }
+
         async function loadAccounts() {
             const { db, collection, getDocs } = await fsReady;
             const snap = await getDocs(collection(db, 'users'));
             accounts = snap.docs.map(d => docToAccount(d.id, d.data()))
                 .sort((a, b) => a.fullName.localeCompare(b.fullName, 'vi'));
+            await autoLockExpired();
             const codes = [...new Set(accounts.flatMap(a => a.usercodes))].sort();
             document.getElementById('usercode-presets').innerHTML = codes.map(c => `<option value="${escapeHtml(c)}"></option>`).join('');
             updateDashboardStats();
@@ -1660,7 +1726,7 @@
             const email = document.getElementById('new-email').value.trim();
             const password = document.getElementById('new-password').value;
             const role = document.getElementById('new-role').value;
-            const department = document.getElementById('new-department').value;
+            const phone = document.getElementById('new-phone').value.trim();
             const isActive = document.getElementById('new-status').checked;
             const redirectUrl = document.getElementById('new-redirect').value.trim();
             const notes = document.getElementById('new-notes').value.trim();
@@ -1669,7 +1735,8 @@
             const planStartAt = document.getElementById('new-plan-start').value;
             const planExpiresAt = document.getElementById('new-plan-expires').value;
             const premiumFeatures = readFeatureChecks('new');
-            const newMemberships = codes.map(code => normMembership(code, { plan, planStartAt, planExpiresAt, premiumFeatures, addedAt: todayStr() }));
+            const freeExpiresAt = document.getElementById('new-free-expires').value;
+            const newMemberships = codes.map(code => normMembership(code, { plan, planStartAt, planExpiresAt, premiumFeatures, freeExpiresAt, addedAt: todayStr() }));
             if (!validateMemberships(newMemberships)) return;
 
             if (!/^[a-z0-9._-]{3,40}$/.test(username)) {
@@ -1696,7 +1763,7 @@
                     isadmin: role === 'Admin',
                     usercodes: codes,
                     memberships: membershipsToFirestore(newMemberships),
-                    department,
+                    phone,
                     status: isActive ? 'active' : 'locked',
                     redirectUrl,
                     notes,
@@ -1739,6 +1806,7 @@
 
             const filtered = accounts.filter(acc => {
                 const matchSearch = acc.fullName.toLowerCase().includes(search) ||
+                                    acc.phone.includes(search) ||
                                     acc.username.toLowerCase().includes(search) ||
                                     acc.email.toLowerCase().includes(search) ||
                                     acc.usercodes.some(c => c.includes(search));
@@ -1774,11 +1842,11 @@
                         </div>
                     </td>
                     <td class="py-3.5 px-4">${getRoleBadge(acc.role)}</td>
-                    <td class="py-3.5 px-4 text-slate-600 dark:text-slate-300">${escapeHtml(acc.department)}</td>
+                    <td class="py-3.5 px-4 text-slate-600 dark:text-slate-300 whitespace-nowrap">${acc.phone ? `<a href="tel:${escapeHtml(acc.phone)}" class="hover:text-indigo-600"><i class="fa-solid fa-phone text-xs mr-1"></i>${escapeHtml(acc.phone)}</a>` : '<span class="text-slate-400">-</span>'}</td>
                     <td class="py-3.5 px-4">
                         ${acc.status === 'active'
                             ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Hoạt động</span>`
-                            : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Bị khóa</span>`
+                            : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Bị khóa${acc.lockReason === 'free-expired' ? ' (hết hạn Free)' : ''}</span>`
                         }
                     </td>
                     <td class="py-3.5 px-4 text-xs text-slate-500">${acc.createdAt}</td>
@@ -1834,7 +1902,7 @@
             document.getElementById('edit-fullname').value = acc.fullName;
             document.getElementById('edit-username').value = acc.username;
             document.getElementById('edit-role').value = acc.role;
-            document.getElementById('edit-department').value = acc.department;
+            document.getElementById('edit-phone').value = acc.phone || '';
             document.getElementById('edit-status').value = acc.status;
             document.getElementById('edit-notes').value = acc.notes || '';
             document.getElementById('edit-email').value = acc.email || '';
@@ -1862,8 +1930,9 @@
                     </div>
                 </div>
                 ${item('Vai trò', getRoleBadge(acc.role))}
-                ${item('Trạng thái', acc.status === 'active' ? '<span class="text-emerald-600">Đang hoạt động</span>' : '<span class="text-rose-600">Đã bị khóa</span>')}
+                ${item('Trạng thái', acc.status === 'active' ? '<span class="text-emerald-600">Đang hoạt động</span>' : `<span class="text-rose-600">Đã bị khóa${acc.lockReason === 'free-expired' ? ' (tự khóa do hết hạn Free)' : ''}</span>`)}
                 ${item('Usercode &amp; gói', `<span class="flex flex-wrap gap-1">${membershipsSummaryHtml(acc)}</span>`)}
+                ${item('Điện thoại', acc.phone ? escapeHtml(acc.phone) : '-')}
                 ${item('Ngày tạo', acc.createdAt)}
                 ${item('Đăng nhập gần nhất', lastLogin)}`;
             const pwEl = document.getElementById('edit-current-password');
@@ -1908,7 +1977,7 @@
                 email: document.getElementById('edit-email').value.trim(),
                 role,
                 isadmin: role === 'Admin',
-                department: document.getElementById('edit-department').value,
+                phone: document.getElementById('edit-phone').value.trim(),
                 status,
                 redirectUrl: document.getElementById('edit-redirect').value.trim(),
                 notes: document.getElementById('edit-notes').value.trim()
@@ -1922,6 +1991,11 @@
                     updates.password = newPassword;
                 }
                 Object.assign(updates, await membershipUpdate(editMemberships));
+                const { deleteField } = await fsReady;
+                if (updates.status === 'locked' && acc.lockReason === 'free-expired' && !allLocked({ memberships: editMemberships })) {
+                    updates.status = 'active';   // đã gia hạn -> tự mở khóa
+                }
+                if (updates.status === 'active') { updates.lockReason = deleteField(); updates.lockedAt = deleteField(); }
                 await updateDoc(doc(db, 'users', acc.id), { ...updates, updatedAt: serverTimestamp() });
                 await addAuditLog(`Cập nhật thông tin tài khoản ${acc.username}${newPassword ? ' (đặt lại mật khẩu)' : ''}`, 'Thành công');
                 closeEditModal();
