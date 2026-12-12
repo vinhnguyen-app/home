@@ -1,0 +1,1231 @@
+<!DOCTYPE html>
+<html lang="vi" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AdminPro - Hệ Thống Quản Trị Tập Trung</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 font-sans antialiased transition-colors duration-200">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-3 max-w-sm w-full pointer-events-none"></div>
+
+    <!-- Mobile Sidebar Overlay -->
+    <div id="sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-30 hidden lg:hidden transition-opacity"></div>
+
+    <div class="flex h-screen overflow-hidden">
+        <!-- SIDEBAR -->
+        <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-64 bg-white dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out flex flex-col">
+            <!-- Brand Logo -->
+            <div class="h-16 flex items-center justify-between px-6 border-b border-slate-200 dark:border-slate-700">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold shadow-md shadow-indigo-500/30">
+                        <i class="fa-solid fa-shield-halved text-lg"></i>
+                    </div>
+                    <span class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Admin<span class="text-indigo-600">Pro</span></span>
+                </div>
+                <button onclick="toggleSidebar()" class="lg:hidden text-slate-500 hover:text-slate-700 dark:text-slate-400">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+
+            <!-- Navigation Menu -->
+            <nav class="flex-1 overflow-y-auto py-4 px-3 space-y-1">
+                <div class="px-3 mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Chính</div>
+                
+                <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400 transition-all">
+                    <i class="fa-solid fa-chart-pie w-5 text-center"></i>
+                    <span>Tổng quan</span>
+                </button>
+
+                <div class="px-3 mt-6 mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Quản trị Tài khoản</div>
+
+                <button onclick="switchTab('create-account')" id="nav-create-account" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/50 transition-all">
+                    <i class="fa-solid fa-user-plus w-5 text-center"></i>
+                    <span>Tạo tài khoản mới</span>
+                </button>
+
+                <button onclick="switchTab('manage-accounts')" id="nav-manage-accounts" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/50 transition-all">
+                    <div class="flex items-center gap-3">
+                        <i class="fa-solid fa-users-gear w-5 text-center"></i>
+                        <span>Quản lý tài khoản</span>
+                    </div>
+                    <span id="sidebar-user-count" class="px-2 py-0.5 text-xs font-semibold rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">6</span>
+                </button>
+
+                <div class="px-3 mt-6 mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Hệ thống & Đề xuất</div>
+
+                <button onclick="switchTab('roles-permissions')" id="nav-roles-permissions" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/50 transition-all">
+                    <i class="fa-solid fa-key w-5 text-center"></i>
+                    <span>Phân quyền & Vai trò</span>
+                </button>
+
+                <button onclick="switchTab('content-moderation')" id="nav-content-moderation" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/50 transition-all">
+                    <div class="flex items-center gap-3">
+                        <i class="fa-solid fa-list-check w-5 text-center"></i>
+                        <span>Duyệt nội dung</span>
+                    </div>
+                    <span id="sidebar-pending-count" class="px-2 py-0.5 text-xs font-semibold rounded-full bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-400">3</span>
+                </button>
+
+                <button onclick="switchTab('audit-logs')" id="nav-audit-logs" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/50 transition-all">
+                    <i class="fa-solid fa-clock-rotate-left w-5 text-center"></i>
+                    <span>Nhật ký hoạt động</span>
+                </button>
+
+                <button onclick="switchTab('system-settings')" id="nav-system-settings" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/50 transition-all">
+                    <i class="fa-solid fa-sliders w-5 text-center"></i>
+                    <span>Cài đặt hệ thống</span>
+                </button>
+            </nav>
+
+            <!-- Sidebar Footer -->
+            <div class="p-4 border-t border-slate-200 dark:border-slate-700">
+                <div class="bg-slate-100 dark:bg-slate-700/50 rounded-xl p-3 flex items-center gap-3">
+                    <div class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></div>
+                    <div class="text-xs">
+                        <p class="font-semibold text-slate-700 dark:text-slate-200">Hệ thống ổn định</p>
+                        <p class="text-slate-500 dark:text-slate-400">Phiên bản v2.4.0</p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- MAIN CONTENT WRAPPER -->
+        <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+            <!-- TOP HEADER -->
+            <header class="h-16 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-4 sm:px-6 flex items-center justify-between gap-4 z-20">
+                <div class="flex items-center gap-4">
+                    <button onclick="toggleSidebar()" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700 lg:hidden">
+                        <i class="fa-solid fa-bars text-lg"></i>
+                    </button>
+                    <!-- Quick Search -->
+                    <div class="relative hidden sm:block w-64 md:w-80">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                        <input type="text" id="global-search" onkeyup="handleGlobalSearch(event)" placeholder="Tìm nhanh tài khoản (Enter)..." class="w-full pl-10 pr-4 py-2 text-sm bg-slate-100 dark:bg-slate-700/70 border border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-800 rounded-xl outline-none transition-all">
+                    </div>
+                </div>
+
+                <!-- Header Right Actions -->
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <!-- Dark Mode Toggle -->
+                    <button onclick="toggleDarkMode()" title="Chuyển chế độ Sáng/Tối" class="p-2.5 rounded-xl text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700 transition-colors">
+                        <i id="theme-icon" class="fa-solid fa-moon text-base"></i>
+                    </button>
+
+                    <!-- Notifications -->
+                    <div class="relative">
+                        <button onclick="toggleNotifications()" class="p-2.5 rounded-xl text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700 transition-colors relative">
+                            <i class="fa-regular fa-bell text-base"></i>
+                            <span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-800"></span>
+                        </button>
+                        <!-- Dropdown -->
+                        <div id="notif-dropdown" class="hidden absolute right-0 mt-2 w-80 bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 py-3 z-50">
+                            <div class="px-4 pb-2 border-b border-slate-100 dark:border-slate-700 flex justify-between items-center">
+                                <span class="font-semibold text-sm">Thông báo mới</span>
+                                <span class="text-xs text-indigo-600 dark:text-indigo-400 font-medium">3 chưa đọc</span>
+                            </div>
+                            <div class="divide-y divide-slate-100 dark:divide-slate-700 max-h-64 overflow-y-auto">
+                                <div class="px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-700/50 cursor-pointer">
+                                    <p class="text-xs font-medium text-slate-800 dark:text-slate-200">Tài khoản mới được đăng ký</p>
+                                    <p class="text-xs text-slate-500 mt-0.5">Trần Minh Tuấn vừa yêu cầu cấp quyền Editor.</p>
+                                    <span class="text-[11px] text-indigo-500 mt-1 block">5 phút trước</span>
+                                </div>
+                                <div class="px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-700/50 cursor-pointer">
+                                    <p class="text-xs font-medium text-slate-800 dark:text-slate-200">Cảnh báo đăng nhập lạ</p>
+                                    <p class="text-xs text-slate-500 mt-0.5">Phát hiện 3 lần nhập sai mật khẩu từ IP 113.161.x.x</p>
+                                    <span class="text-[11px] text-slate-400 mt-1 block">1 giờ trước</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="h-6 w-px bg-slate-200 dark:bg-slate-700 mx-1"></div>
+
+                    <!-- Admin Profile -->
+                    <div class="flex items-center gap-3 pl-1">
+                        <img src="https://ui-avatars.com/api/?name=Quoc+Anh&background=4f46e5&color=fff&bold=true" onerror="this.src='https://placehold.co/40x40/4f46e5/ffffff?text=AD'" alt="Admin Avatar" class="w-9 h-9 rounded-xl object-cover shadow-sm">
+                        <div class="hidden md:block text-left">
+                            <p class="text-sm font-semibold leading-none text-slate-800 dark:text-white">Nguyễn Quốc Anh</p>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Super Admin</p>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- MAIN SCROLLABLE AREA -->
+            <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+                
+                <!-- ========================================== -->
+                <!-- TAB 1: TỔNG QUAN (DASHBOARD)               -->
+                <!-- ========================================== -->
+                <section id="tab-dashboard" class="tab-content space-y-6">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Tổng quan hệ thống</h1>
+                            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Theo dõi hiệu suất người dùng và tình trạng hoạt động hôm nay.</p>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <button onclick="switchTab('create-account')" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-xl shadow-sm shadow-indigo-500/30 transition-all flex items-center gap-2">
+                                <i class="fa-solid fa-plus"></i>
+                                <span>Tạo tài khoản</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Stat Cards -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6">
+                        <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Tổng số tài khoản</p>
+                                    <h3 id="stat-total" class="text-3xl font-bold text-slate-900 dark:text-white mt-2">6</h3>
+                                </div>
+                                <div class="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-xl">
+                                    <i class="fa-solid fa-users"></i>
+                                </div>
+                            </div>
+                            <div class="mt-4 flex items-center text-xs">
+                                <span class="text-emerald-600 font-semibold flex items-center gap-1"><i class="fa-solid fa-arrow-trend-up"></i> +12.5%</span>
+                                <span class="text-slate-400 ml-2">so với tháng trước</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Đang hoạt động</p>
+                                    <h3 id="stat-active" class="text-3xl font-bold text-slate-900 dark:text-white mt-2">5</h3>
+                                </div>
+                                <div class="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xl">
+                                    <i class="fa-solid fa-user-check"></i>
+                                </div>
+                            </div>
+                            <div class="mt-4 flex items-center text-xs">
+                                <span class="text-emerald-600 font-semibold">83.3%</span>
+                                <span class="text-slate-400 ml-2">tỷ lệ tài khoản khả dụng</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Tài khoản bị khóa</p>
+                                    <h3 id="stat-locked" class="text-3xl font-bold text-slate-900 dark:text-white mt-2">1</h3>
+                                </div>
+                                <div class="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center text-xl">
+                                    <i class="fa-solid fa-user-lock"></i>
+                                </div>
+                            </div>
+                            <div class="mt-4 flex items-center text-xs">
+                                <span class="text-rose-500 font-semibold">Cần kiểm tra</span>
+                                <span class="text-slate-400 ml-2">vi phạm chính sách bảo mật</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Truy cập hôm nay</p>
+                                    <h3 class="text-3xl font-bold text-slate-900 dark:text-white mt-2">1,428</h3>
+                                </div>
+                                <div class="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xl">
+                                    <i class="fa-solid fa-bolt"></i>
+                                </div>
+                            </div>
+                            <div class="mt-4 flex items-center text-xs">
+                                <span class="text-emerald-600 font-semibold flex items-center gap-1"><i class="fa-solid fa-arrow-trend-up"></i> +8.2%</span>
+                                <span class="text-slate-400 ml-2">so với hôm qua</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Chart & Recent Activities -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <!-- Chart Container -->
+                        <div class="lg:col-span-2 bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                            <div class="flex items-center justify-between mb-6">
+                                <div>
+                                    <h2 class="text-base font-bold text-slate-900 dark:text-white">Lưu lượng truy cập & Tạo tài khoản</h2>
+                                    <p class="text-xs text-slate-500 dark:text-slate-400">Thống kê 7 ngày gần nhất</p>
+                                </div>
+                                <select class="text-xs bg-slate-100 dark:bg-slate-700 border-none rounded-lg px-3 py-1.5 font-medium outline-none">
+                                    <option>7 ngày qua</option>
+                                    <option>30 ngày qua</option>
+                                </select>
+                            </div>
+                            <div class="relative h-72 w-full">
+                                <canvas id="activityChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Recent Activity Feed -->
+                        <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col">
+                            <div class="flex items-center justify-between mb-4">
+                                <h2 class="text-base font-bold text-slate-900 dark:text-white">Hoạt động gần đây</h2>
+                                <button onclick="switchTab('audit-logs')" class="text-xs text-indigo-600 dark:text-indigo-400 font-medium hover:underline">Xem tất cả</button>
+                            </div>
+                            <div id="dashboard-recent-logs" class="space-y-4 flex-1 overflow-y-auto pr-1">
+                                <!-- Populated via JS -->
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ========================================== -->
+                <!-- TAB 2: TẠO TÀI KHOẢN MỚI (CREATE ACCOUNT)  -->
+                <!-- ========================================== -->
+                <section id="tab-create-account" class="tab-content hidden max-w-4xl mx-auto space-y-6">
+                    <div>
+                        <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Tạo tài khoản mới</h1>
+                        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Cấp quyền truy cập hệ thống cho nhân sự hoặc quản trị viên mới.</p>
+                    </div>
+
+                    <form id="create-account-form" onsubmit="handleCreateAccount(event)" class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+                        <div class="p-6 sm:p-8 space-y-6">
+                            <!-- Basic Info Grid -->
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Họ và tên <span class="text-rose-500">*</span></label>
+                                    <input type="text" id="new-fullname" required placeholder="VD: Nguyễn Văn An" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-300 dark:border-slate-600 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm transition-all">
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Tên đăng nhập (Username) <span class="text-rose-500">*</span></label>
+                                    <input type="text" id="new-username" required placeholder="VD: an.nguyen" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-300 dark:border-slate-600 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm transition-all">
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Địa chỉ Email <span class="text-rose-500">*</span></label>
+                                    <input type="email" id="new-email" required placeholder="an.nguyen@company.vn" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-300 dark:border-slate-600 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm transition-all">
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Mật khẩu khởi tạo <span class="text-rose-500">*</span></label>
+                                    <div class="relative flex items-center">
+                                        <input type="password" id="new-password" required minlength="6" placeholder="Tối thiểu 6 ký tự" class="w-full pl-4 pr-24 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-300 dark:border-slate-600 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm transition-all">
+                                        <div class="absolute right-2 flex items-center gap-1">
+                                            <button type="button" onclick="togglePasswordVisibility('new-password', 'eye-icon')" title="Hiện/Ẩn mật khẩu" class="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                                                <i id="eye-icon" class="fa-regular fa-eye text-sm"></i>
+                                            </button>
+                                            <button type="button" onclick="generateRandomPassword()" title="Tạo mật khẩu ngẫu nhiên" class="px-2 py-1 text-xs font-medium bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300 rounded-lg hover:bg-indigo-200 transition-colors">
+                                                Tạo mã
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Vai trò hệ thống <span class="text-rose-500">*</span></label>
+                                    <select id="new-role" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-300 dark:border-slate-600 focus:border-indigo-500 outline-none text-sm">
+                                        <option value="User">User (Người dùng tiêu chuẩn)</option>
+                                        <option value="Editor">Editor (Biên tập viên nội dung)</option>
+                                        <option value="Moderator">Moderator (Kiểm duyệt viên)</option>
+                                        <option value="Admin">Admin (Quản trị viên toàn quyền)</option>
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Phòng ban / Bộ phận</label>
+                                    <select id="new-department" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-300 dark:border-slate-600 focus:border-indigo-500 outline-none text-sm">
+                                        <option value="Kỹ thuật & IT">Kỹ thuật & IT</option>
+                                        <option value="Kinh doanh">Kinh doanh & CSKH</option>
+                                        <option value="Marketing">Marketing & Truyền thông</option>
+                                        <option value="Nhân sự">Hành chính & Nhân sự</option>
+                                        <option value="Ban Giám Đốc">Ban Giám Đốc</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Status & Options -->
+                            <div class="pt-4 border-t border-slate-100 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                <div>
+                                    <p class="text-sm font-medium text-slate-800 dark:text-slate-200">Trạng thái kích hoạt ngay</p>
+                                    <p class="text-xs text-slate-500 dark:text-slate-400">Cho phép tài khoản đăng nhập ngay sau khi khởi tạo.</p>
+                                </div>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="new-status" checked class="sr-only peer">
+                                    <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer dark:bg-slate-600 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                                </label>
+                            </div>
+
+                            <!-- Notes -->
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Ghi chú nội bộ</label>
+                                <textarea id="new-notes" rows="3" placeholder="Thêm thông tin mô tả công việc hoặc phạm vi trách nhiệm..." class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-300 dark:border-slate-600 focus:border-indigo-500 outline-none text-sm"></textarea>
+                            </div>
+                        </div>
+
+                        <!-- Form Actions -->
+                        <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700 flex items-center justify-end gap-3">
+                            <button type="reset" class="px-5 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors">
+                                Làm mới
+                            </button>
+                            <button type="submit" class="px-6 py-2.5 rounded-xl text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm shadow-indigo-500/30 transition-all flex items-center gap-2">
+                                <i class="fa-solid fa-check"></i>
+                                <span>Tạo tài khoản</span>
+                            </button>
+                        </div>
+                    </form>
+                </section>
+
+                <!-- ========================================== -->
+                <!-- TAB 3: QUẢN LÝ TÀI KHOẢN (MANAGE ACCOUNTS) -->
+                <!-- ========================================== -->
+                <section id="tab-manage-accounts" class="tab-content hidden space-y-6">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Quản lý tài khoản</h1>
+                            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Danh sách toàn bộ người dùng, phân quyền và kiểm soát trạng thái truy cập.</p>
+                        </div>
+                        <button onclick="switchTab('create-account')" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-xl shadow-sm transition-all flex items-center gap-2 self-start sm:self-auto">
+                            <i class="fa-solid fa-user-plus"></i>
+                            <span>Thêm mới</span>
+                        </button>
+                    </div>
+
+                    <!-- Filters Bar -->
+                    <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col md:flex-row gap-4">
+                        <div class="relative flex-1">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                            <input type="text" id="filter-search" oninput="renderAccountsTable()" placeholder="Tìm kiếm theo họ tên, username hoặc email..." class="w-full pl-10 pr-4 py-2 text-sm bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl focus:border-indigo-500 outline-none">
+                        </div>
+                        <div class="flex flex-wrap sm:flex-nowrap gap-3">
+                            <select id="filter-role" onchange="renderAccountsTable()" class="px-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl outline-none">
+                                <option value="ALL">Tất cả vai trò</option>
+                                <option value="Admin">Admin</option>
+                                <option value="Moderator">Moderator</option>
+                                <option value="Editor">Editor</option>
+                                <option value="User">User</option>
+                            </select>
+                            <select id="filter-status" onchange="renderAccountsTable()" class="px-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl outline-none">
+                                <option value="ALL">Tất cả trạng thái</option>
+                                <option value="active">Đang hoạt động</option>
+                                <option value="locked">Đã bị khóa</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Accounts Table -->
+                    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 dark:bg-slate-700/50 border-b border-slate-200 dark:border-slate-700 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                        <th class="py-3.5 px-6">Người dùng</th>
+                                        <th class="py-3.5 px-4">Vai trò</th>
+                                        <th class="py-3.5 px-4">Phòng ban</th>
+                                        <th class="py-3.5 px-4">Trạng thái</th>
+                                        <th class="py-3.5 px-4">Ngày tạo</th>
+                                        <th class="py-3.5 px-6 text-right">Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="accounts-table-body" class="divide-y divide-slate-200 dark:divide-slate-700 text-sm">
+                                    <!-- Populated via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <div id="empty-accounts-state" class="hidden py-12 text-center">
+                            <div class="w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                                <i class="fa-solid fa-user-slash text-lg"></i>
+                            </div>
+                            <p class="text-sm font-medium text-slate-600 dark:text-slate-300">Không tìm thấy tài khoản phù hợp</p>
+                            <p class="text-xs text-slate-400 mt-1">Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc.</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ========================================== -->
+                <!-- TAB 4: PHÂN QUYỀN & VAI TRÒ (ĐỀ XUẤT 1)    -->
+                <!-- ========================================== -->
+                <section id="tab-roles-permissions" class="tab-content hidden space-y-6">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Phân quyền & Vai trò (RBAC)</h1>
+                            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Ma trận kiểm soát quyền hạn chi tiết cho từng nhóm người dùng.</p>
+                        </div>
+                        <button onclick="showToast('Đã lưu cấu hình phân quyền hệ thống!', 'success')" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-xl shadow-sm transition-all self-start">
+                            <i class="fa-solid fa-floppy-disk mr-2"></i>Lưu thay đổi
+                        </button>
+                    </div>
+
+                    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 dark:bg-slate-700/50 border-b border-slate-200 dark:border-slate-700 text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">
+                                        <th class="py-4 px-6">Phân hệ chức năng</th>
+                                        <th class="py-4 px-4 text-center">Admin</th>
+                                        <th class="py-4 px-4 text-center">Moderator</th>
+                                        <th class="py-4 px-4 text-center">Editor</th>
+                                        <th class="py-4 px-4 text-center">User</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-200 dark:divide-slate-700 text-sm">
+                                    <tr>
+                                        <td class="py-4 px-6 font-medium">Quản lý & Tạo tài khoản</td>
+                                        <td class="py-4 px-4 text-center"><input type="checkbox" checked disabled class="w-4 h-4 accent-indigo-600 rounded"></td>
+                                        <td class="py-4 px-4 text-center"><input type="checkbox" class="w-4 h-4 accent-indigo-600 rounded"></td>
+                                        <td class="py-4 px-4 text-center"><input type="checkbox" class="w-4 h-4 accent-indigo-600 rounded"></td>
+                                        <td class="py-4 px-4 text-center"><input type="checkbox" disabled class="w-4 h-4 accent-indigo-600 rounded"></td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-4 px-6 font-medium">Khóa / Mở khóa người dùng</td>
+                                        <td class="py-4 px-4 text-center"><input type="checkbox" checked disabled class="w-4 h-4 accent-indigo-600 rounded"></td>
+                                        <td class="py-4 px-4 text-center"><input type="checkbox" checked class="w-4 h-4 accent-indigo-600 rounded"></td>
+                                        <td class="py-4 px-4 text-center"><input type="checkbox" class="w-4 h-4 accent-indigo-600 rounded"></td>
+                                        <td class="py-4 px-4 text-center"><input type="checkbox" disabled class="w-4 h-4 accent-indigo-600 rounded"></td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-4 px-6 font-medium">Đăng & Chỉnh sửa nội dung</td>
+                                        <td class="py-4 px-4 text-center"><input type="checkbox" checked disabled class="w-4 h-4 accent-indigo-600 rounded"></td>
+                                        <td class="py-4 px-4 text-center"><input type="checkbox" checked class="w-4 h-4 accent-indigo-600 rounded"></td>
+                                        <td class="py-4 px-4 text-center"><input type="checkbox" checked class="w-4 h-4 accent-indigo-600 rounded"></td>
+                                        <td class="py-4 px-4 text-center"><input type="checkbox" class="w-4 h-4 accent-indigo-600 rounded"></td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-4 px-6 font-medium">Kiểm duyệt báo cáo vi phạm</td>
+                                        <td class="py-4 px-4 text-center"><input type="checkbox" checked disabled class="w-4 h-4 accent-indigo-600 rounded"></td>
+                                        <td class="py-4 px-4 text-center"><input type="checkbox" checked class="w-4 h-4 accent-indigo-600 rounded"></td>
+                                        <td class="py-4 px-4 text-center"><input type="checkbox" class="w-4 h-4 accent-indigo-600 rounded"></td>
+                                        <td class="py-4 px-4 text-center"><input type="checkbox" disabled class="w-4 h-4 accent-indigo-600 rounded"></td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-4 px-6 font-medium">Cấu hình hệ thống & Bảo mật</td>
+                                        <td class="py-4 px-4 text-center"><input type="checkbox" checked disabled class="w-4 h-4 accent-indigo-600 rounded"></td>
+                                        <td class="py-4 px-4 text-center"><input type="checkbox" class="w-4 h-4 accent-indigo-600 rounded"></td>
+                                        <td class="py-4 px-4 text-center"><input type="checkbox" disabled class="w-4 h-4 accent-indigo-600 rounded"></td>
+                                        <td class="py-4 px-4 text-center"><input type="checkbox" disabled class="w-4 h-4 accent-indigo-600 rounded"></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ========================================== -->
+                <!-- TAB 5: DUYỆT NỘI DUNG (ĐỀ XUẤT 2)          -->
+                <!-- ========================================== -->
+                <section id="tab-content-moderation" class="tab-content hidden space-y-6">
+                    <div>
+                        <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Duyệt nội dung & Báo cáo</h1>
+                        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Kiểm duyệt bài viết chờ xuất bản hoặc xử lý các nội dung bị người dùng báo cáo.</p>
+                    </div>
+
+                    <div id="moderation-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <!-- Populated via JS -->
+                    </div>
+                </section>
+
+                <!-- ========================================== -->
+                <!-- TAB 6: NHẬT KÝ HOẠT ĐỘNG (ĐỀ XUẤT 3)       -->
+                <!-- ========================================== -->
+                <section id="tab-audit-logs" class="tab-content hidden space-y-6">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Nhật ký hoạt động (Audit Logs)</h1>
+                            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Ghi vết toàn bộ thao tác quan trọng để phục vụ kiểm toán và bảo mật.</p>
+                        </div>
+                        <button onclick="showToast('Đang xuất file báo cáo CSV...', 'info')" class="px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 text-sm font-medium rounded-xl transition-all self-start">
+                            <i class="fa-solid fa-download mr-2"></i>Xuất nhật ký
+                        </button>
+                    </div>
+
+                    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 dark:bg-slate-700/50 border-b border-slate-200 dark:border-slate-700 text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">
+                                        <th class="py-3.5 px-6">Thời gian</th>
+                                        <th class="py-3.5 px-4">Người thực hiện</th>
+                                        <th class="py-3.5 px-4">Hành động</th>
+                                        <th class="py-3.5 px-4">Địa chỉ IP</th>
+                                        <th class="py-3.5 px-6">Kết quả</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="audit-logs-body" class="divide-y divide-slate-200 dark:divide-slate-700 text-sm">
+                                    <!-- Populated via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ========================================== -->
+                <!-- TAB 7: CÀI ĐẶT HỆ THỐNG (ĐỀ XUẤT 4)        -->
+                <!-- ========================================== -->
+                <section id="tab-system-settings" class="tab-content hidden max-w-4xl mx-auto space-y-6">
+                    <div>
+                        <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Cài đặt hệ thống</h1>
+                        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Thiết lập cấu hình vận hành và các tiêu chuẩn bảo mật chung.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm divide-y divide-slate-200 dark:divide-slate-700">
+                        <div class="p-6 space-y-4">
+                            <h3 class="text-base font-bold text-slate-900 dark:text-white">Thông tin chung</h3>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-500 mb-1.5">Tên cổng thông tin</label>
+                                    <input type="text" value="AdminPro Enterprise Portal" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-300 dark:border-slate-600 text-sm outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-500 mb-1.5">Email hỗ trợ kỹ thuật</label>
+                                    <input type="email" value="support@adminpro.vn" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-300 dark:border-slate-600 text-sm outline-none">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="p-6 space-y-5">
+                            <h3 class="text-base font-bold text-slate-900 dark:text-white">Bảo mật & Vận hành</h3>
+                            
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm font-medium">Bắt buộc xác thực 2 bước (2FA) cho Admin</p>
+                                    <p class="text-xs text-slate-500">Yêu cầu mã OTP qua ứng dụng Authenticator khi đăng nhập.</p>
+                                </div>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" checked class="sr-only peer">
+                                    <div class="w-11 h-6 bg-slate-300 rounded-full peer dark:bg-slate-600 peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                                </label>
+                            </div>
+
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm font-medium">Tự động khóa sau 5 lần nhập sai mật khẩu</p>
+                                    <p class="text-xs text-slate-500">Ngăn chặn tấn công dò mật khẩu (Brute-force).</p>
+                                </div>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" checked class="sr-only peer">
+                                    <div class="w-11 h-6 bg-slate-300 rounded-full peer dark:bg-slate-600 peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                                </label>
+                            </div>
+
+                            <div class="flex items-center justify-between pt-2">
+                                <div>
+                                    <p class="text-sm font-medium text-rose-600">Chế độ bảo trì hệ thống</p>
+                                    <p class="text-xs text-slate-500">Tạm ngưng truy cập đối với tài khoản User thông thường.</p>
+                                </div>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" onchange="showToast(this.checked ? 'Đã BẬT chế độ bảo trì!' : 'Đã TẮT chế độ bảo trì!', 'warning')" class="sr-only peer">
+                                    <div class="w-11 h-6 bg-slate-300 rounded-full peer dark:bg-slate-600 peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-rose-600"></div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/80 flex justify-end">
+                            <button onclick="showToast('Đã lưu cài đặt hệ thống thành công!', 'success')" class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-xl shadow-sm transition-all">
+                                Lưu cấu hình
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+            </main>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL: CHỈNH SỬA / XEM CHI TIẾT TÀI KHOẢN  -->
+    <!-- ========================================== -->
+    <div id="edit-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-lg w-full border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden animate-fade-in">
+            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white">Chỉnh sửa thông tin tài khoản</h3>
+                <button onclick="closeEditModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <form id="edit-account-form" onsubmit="handleSaveEdit(event)" class="p-6 space-y-4">
+                <input type="hidden" id="edit-id">
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Họ và tên</label>
+                    <input type="text" id="edit-fullname" required class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none focus:border-indigo-500">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Username</label>
+                        <input type="text" id="edit-username" disabled class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-700 text-slate-500 text-sm cursor-not-allowed">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Vai trò</label>
+                        <select id="edit-role" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none">
+                            <option value="Admin">Admin</option>
+                            <option value="Moderator">Moderator</option>
+                            <option value="Editor">Editor</option>
+                            <option value="User">User</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Phòng ban</label>
+                        <select id="edit-department" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none">
+                            <option value="Kỹ thuật & IT">Kỹ thuật & IT</option>
+                            <option value="Kinh doanh">Kinh doanh & CSKH</option>
+                            <option value="Marketing">Marketing & Truyền thông</option>
+                            <option value="Nhân sự">Hành chính & Nhân sự</option>
+                            <option value="Ban Giám Đốc">Ban Giám Đốc</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Trạng thái</label>
+                        <select id="edit-status" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none">
+                            <option value="active">Đang hoạt động</option>
+                            <option value="locked">Đã bị khóa</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Ghi chú</label>
+                    <textarea id="edit-notes" rows="2" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none"></textarea>
+                </div>
+                <div class="pt-4 flex justify-end gap-3">
+                    <button type="button" onclick="closeEditModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700">Hủy</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white">Cập nhật</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL: XÁC NHẬN XÓA TÀI KHOẢN              -->
+    <!-- ========================================== -->
+    <div id="delete-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-700 shadow-2xl text-center">
+            <div class="w-14 h-14 rounded-full bg-rose-100 dark:bg-rose-500/20 text-rose-600 flex items-center justify-center mx-auto mb-4 text-2xl">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900 dark:text-white">Xác nhận xóa tài khoản?</h3>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-2">Bạn đang chuẩn bị xóa tài khoản <strong id="delete-target-name" class="text-slate-800 dark:text-slate-200"></strong>. Hành động này không thể hoàn tác.</p>
+            <div class="mt-6 flex justify-center gap-3">
+                <button onclick="closeDeleteModal()" class="px-5 py-2.5 rounded-xl text-sm font-medium bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-200">Hủy bỏ</button>
+                <button onclick="confirmDeleteAccount()" class="px-5 py-2.5 rounded-xl text-sm font-medium bg-rose-600 hover:bg-rose-700 text-white shadow-sm">Xóa vĩnh viễn</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // --- 1. DỮ LIỆU MẪU BAN ĐẦU ---
+        let accounts = [
+            { id: 1, fullName: 'Nguyễn Quốc Anh', username: 'quocanh.admin', email: 'quocanh@adminpro.vn', role: 'Admin', department: 'Ban Giám Đốc', status: 'active', createdAt: '10/01/2026', notes: 'Quản trị viên cấp cao' },
+            { id: 2, fullName: 'Lê Thị Thu Hà', username: 'ha.le', email: 'thuha@adminpro.vn', role: 'Moderator', department: 'Marketing', status: 'active', createdAt: '14/02/2026', notes: 'Kiểm duyệt cộng đồng' },
+            { id: 3, fullName: 'Trần Minh Tuấn', username: 'tuan.tran', email: 'minhtuan@adminpro.vn', role: 'Editor', department: 'Marketing', status: 'active', createdAt: '22/03/2026', notes: 'Biên tập tin tức' },
+            { id: 4, fullName: 'Phạm Hoàng Nam', username: 'nam.pham', email: 'hoangnam@adminpro.vn', role: 'User', department: 'Kinh doanh', status: 'locked', createdAt: '05/04/2026', notes: 'Tạm khóa do nghỉ phép dài hạn' },
+            { id: 5, fullName: 'Đỗ Ngọc Lan', username: 'lan.do', email: 'ngoclan@adminpro.vn', role: 'User', department: 'Nhân sự', status: 'active', createdAt: '18/05/2026', notes: '' },
+            { id: 6, fullName: 'Vũ Đức Thắng', username: 'thang.vu', email: 'ducthang@adminpro.vn', role: 'Editor', department: 'Kỹ thuật & IT', status: 'active', createdAt: '01/06/2026', notes: 'Quản lý tài liệu kỹ thuật' }
+        ];
+
+        let auditLogs = [
+            { time: '11:20 - Hôm nay', actor: 'Nguyễn Quốc Anh', action: 'Cập nhật ma trận phân quyền', ip: '14.232.118.45', status: 'Thành công' },
+            { time: '09:45 - Hôm nay', actor: 'Lê Thị Thu Hà', action: 'Khóa tài khoản nam.pham', ip: '113.161.72.10', status: 'Thành công' },
+            { time: 'Hôm qua, 17:30', actor: 'Hệ thống', action: 'Sao lưu cơ sở dữ liệu định kỳ', ip: '127.0.0.1', status: 'Thành công' },
+            { time: 'Hôm qua, 14:12', actor: 'Unknown', action: 'Đăng nhập thất bại (quocanh.admin)', ip: '45.112.89.201', status: 'Bị chặn' }
+        ];
+
+        let pendingContents = [
+            { id: 101, title: 'Hướng dẫn quy trình bảo mật nội bộ 2026', author: 'Trần Minh Tuấn', category: 'Tài liệu', time: '30 phút trước', type: 'pending' },
+            { id: 102, title: 'Bình luận spam quảng cáo tại bài viết #402', author: 'guest_9921', category: 'Báo cáo vi phạm', time: '2 giờ trước', type: 'report' },
+            { id: 103, title: 'Thông báo lịch nghỉ lễ toàn công ty', author: 'Đỗ Ngọc Lan', category: 'Tin tức', time: '4 giờ trước', type: 'pending' }
+        ];
+
+        let deleteTargetId = null;
+        let activityChartInstance = null;
+
+        // --- 2. KHỞI TẠO KHI TẢI TRANG ---
+        document.addEventListener('DOMContentLoaded', () => {
+            updateDashboardStats();
+            renderAccountsTable();
+            renderAuditLogs();
+            renderModerationList();
+            initChart();
+        });
+
+        // --- 3. ĐIỀU HƯỚNG TAB & SIDEBAR ---
+        function switchTab(tabId) {
+            // Ẩn tất cả section
+            document.querySelectorAll('.tab-content').forEach(sec => sec.classList.add('hidden'));
+            // Hiện section được chọn
+            const target = document.getElementById(`tab-${tabId}`);
+            if (target) target.classList.remove('hidden');
+
+            // Cập nhật trạng thái active trên Sidebar
+            document.querySelectorAll('.nav-item').forEach(btn => {
+                btn.classList.remove('bg-indigo-50', 'text-indigo-600', 'dark:bg-indigo-500/10', 'dark:text-indigo-400');
+                btn.classList.add('text-slate-600', 'dark:text-slate-300');
+            });
+
+            const activeBtn = document.getElementById(`nav-${tabId}`);
+            if (activeBtn) {
+                activeBtn.classList.remove('text-slate-600', 'dark:text-slate-300');
+                activeBtn.classList.add('bg-indigo-50', 'text-indigo-600', 'dark:bg-indigo-500/10', 'dark:text-indigo-400');
+            }
+
+            // Đóng sidebar trên mobile sau khi chọn
+            if (window.innerWidth < 1024) {
+                const sidebar = document.getElementById('sidebar');
+                if (!sidebar.classList.contains('-translate-x-full')) {
+                    toggleSidebar();
+                }
+            }
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebar-overlay');
+            sidebar.classList.toggle('-translate-x-full');
+            overlay.classList.toggle('hidden');
+        }
+
+        function toggleNotifications() {
+            document.getElementById('notif-dropdown').classList.toggle('hidden');
+        }
+
+        // --- 4. DARK / LIGHT MODE ---
+        function toggleDarkMode() {
+            const html = document.documentElement;
+            const icon = document.getElementById('theme-icon');
+            html.classList.toggle('dark');
+            if (html.classList.contains('dark')) {
+                icon.classList.replace('fa-moon', 'fa-sun');
+            } else {
+                icon.classList.replace('fa-sun', 'fa-moon');
+            }
+        }
+
+        // --- 5. TẠO TÀI KHOẢN MỚI ---
+        function togglePasswordVisibility(inputId, iconId) {
+            const input = document.getElementById(inputId);
+            const icon = document.getElementById(iconId);
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.classList.replace('fa-eye', 'fa-eye-slash');
+            } else {
+                input.type = 'password';
+                icon.classList.replace('fa-eye-slash', 'fa-eye');
+            }
+        }
+
+        function generateRandomPassword() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789@#$%';
+            let pass = '';
+            for (let i = 0; i < 10; i++) {
+                pass += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            const input = document.getElementById('new-password');
+            input.value = pass;
+            input.type = 'text';
+            document.getElementById('eye-icon').classList.replace('fa-eye', 'fa-eye-slash');
+            showToast(`Đã tạo mật khẩu ngẫu nhiên: ${pass}`, 'info');
+        }
+
+        function handleCreateAccount(e) {
+            e.preventDefault();
+            const fullName = document.getElementById('new-fullname').value.trim();
+            const username = document.getElementById('new-username').value.trim();
+            const email = document.getElementById('new-email').value.trim();
+            const role = document.getElementById('new-role').value;
+            const department = document.getElementById('new-department').value;
+            const isActive = document.getElementById('new-status').checked;
+            const notes = document.getElementById('new-notes').value.trim();
+
+            // Kiểm tra trùng username
+            if (accounts.some(acc => acc.username.toLowerCase() === username.toLowerCase())) {
+                showToast('Tên đăng nhập đã tồn tại trong hệ thống!', 'error');
+                return;
+            }
+
+            const today = new Date().toLocaleDateString('vi-VN');
+            const newAccount = {
+                id: Date.now(),
+                fullName,
+                username,
+                email,
+                role,
+                department,
+                status: isActive ? 'active' : 'locked',
+                createdAt: today,
+                notes
+            };
+
+            accounts.unshift(newAccount);
+            addAuditLog(`Tạo tài khoản mới (${username}) - Vai trò: ${role}`, 'Thành công');
+
+            // Reset form & cập nhật UI
+            e.target.reset();
+            updateDashboardStats();
+            renderAccountsTable();
+            showToast(`Đã tạo thành công tài khoản cho ${fullName}!`, 'success');
+            switchTab('manage-accounts');
+        }
+
+        // --- 6. QUẢN LÝ TÀI KHOẢN (RENDER, FILTER, LOCK, EDIT, DELETE) ---
+        function getRoleBadge(role) {
+            const styles = {
+                'Admin': 'bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300',
+                'Moderator': 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300',
+                'Editor': 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300',
+                'User': 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300'
+            };
+            return `<span class="px-2.5 py-1 rounded-lg text-xs font-semibold ${styles[role] || styles['User']}">${role}</span>`;
+        }
+
+        function renderAccountsTable() {
+            const search = document.getElementById('filter-search').value.toLowerCase();
+            const roleFilter = document.getElementById('filter-role').value;
+            const statusFilter = document.getElementById('filter-status').value;
+
+            const filtered = accounts.filter(acc => {
+                const matchSearch = acc.fullName.toLowerCase().includes(search) ||
+                                    acc.username.toLowerCase().includes(search) ||
+                                    acc.email.toLowerCase().includes(search);
+                const matchRole = roleFilter === 'ALL' || acc.role === roleFilter;
+                const matchStatus = statusFilter === 'ALL' || acc.status === statusFilter;
+                return matchSearch && matchRole && matchStatus;
+            });
+
+            const tbody = document.getElementById('accounts-table-body');
+            const emptyState = document.getElementById('empty-accounts-state');
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            tbody.innerHTML = filtered.map(acc => `
+                <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-700/30 transition-colors">
+                    <td class="py-3.5 px-6">
+                        <div class="flex items-center gap-3">
+                            <img src="https://ui-avatars.com/api/?name=${encodeURIComponent(acc.fullName)}&background=random&color=fff" class="w-9 h-9 rounded-xl object-cover">
+                            <div>
+                                <p class="font-semibold text-slate-900 dark:text-white">${acc.fullName}</p>
+                                <p class="text-xs text-slate-500">@${acc.username} • ${acc.email}</p>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="py-3.5 px-4">${getRoleBadge(acc.role)}</td>
+                    <td class="py-3.5 px-4 text-slate-600 dark:text-slate-300">${acc.department}</td>
+                    <td class="py-3.5 px-4">
+                        ${acc.status === 'active'
+                            ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Hoạt động</span>`
+                            : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Bị khóa</span>`
+                        }
+                    </td>
+                    <td class="py-3.5 px-4 text-xs text-slate-500">${acc.createdAt}</td>
+                    <td class="py-3.5 px-6 text-right">
+                        <div class="flex items-center justify-end gap-1.5">
+                            <button onclick="openEditModal(${acc.id})" title="Chỉnh sửa" class="p-2 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 transition-colors">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                            </button>
+                            <button onclick="toggleAccountLock(${acc.id})" title="${acc.status === 'active' ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}" class="p-2 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-500/10 transition-colors">
+                                <i class="fa-solid ${acc.status === 'active' ? 'fa-lock' : 'fa-lock-open'}"></i>
+                            </button>
+                            <button onclick="openDeleteModal(${acc.id})" title="Xóa tài khoản" class="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function toggleAccountLock(id) {
+            const acc = accounts.find(a => a.id === id);
+            if (!acc) return;
+            acc.status = acc.status === 'active' ? 'locked' : 'active';
+            const actionText = acc.status === 'locked' ? 'Khóa' : 'Mở khóa';
+            addAuditLog(`${actionText} tài khoản ${acc.username}`, 'Thành công');
+            updateDashboardStats();
+            renderAccountsTable();
+            showToast(`Đã ${actionText.toLowerCase()} tài khoản ${acc.fullName}`, acc.status === 'locked' ? 'warning' : 'success');
+        }
+
+        // Edit Modal Logic
+        function openEditModal(id) {
+            const acc = accounts.find(a => a.id === id);
+            if (!acc) return;
+            document.getElementById('edit-id').value = acc.id;
+            document.getElementById('edit-fullname').value = acc.fullName;
+            document.getElementById('edit-username').value = acc.username;
+            document.getElementById('edit-role').value = acc.role;
+            document.getElementById('edit-department').value = acc.department;
+            document.getElementById('edit-status').value = acc.status;
+            document.getElementById('edit-notes').value = acc.notes || '';
+
+            const modal = document.getElementById('edit-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeEditModal() {
+            const modal = document.getElementById('edit-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function handleSaveEdit(e) {
+            e.preventDefault();
+            const id = Number(document.getElementById('edit-id').value);
+            const acc = accounts.find(a => a.id === id);
+            if (!acc) return;
+
+            acc.fullName = document.getElementById('edit-fullname').value.trim();
+            acc.role = document.getElementById('edit-role').value;
+            acc.department = document.getElementById('edit-department').value;
+            acc.status = document.getElementById('edit-status').value;
+            acc.notes = document.getElementById('edit-notes').value.trim();
+
+            addAuditLog(`Cập nhật thông tin tài khoản ${acc.username}`, 'Thành công');
+            closeEditModal();
+            updateDashboardStats();
+            renderAccountsTable();
+            showToast('Đã cập nhật thông tin tài khoản!', 'success');
+        }
+
+        // Delete Modal Logic
+        function openDeleteModal(id) {
+            const acc = accounts.find(a => a.id === id);
+            if (!acc) return;
+            deleteTargetId = id;
+            document.getElementById('delete-target-name').textContent = `${acc.fullName} (@${acc.username})`;
+            const modal = document.getElementById('delete-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeDeleteModal() {
+            deleteTargetId = null;
+            const modal = document.getElementById('delete-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function confirmDeleteAccount() {
+            if (!deleteTargetId) return;
+            const acc = accounts.find(a => a.id === deleteTargetId);
+            accounts = accounts.filter(a => a.id !== deleteTargetId);
+            if (acc) {
+                addAuditLog(`Xóa vĩnh viễn tài khoản ${acc.username}`, 'Thành công');
+            }
+            closeDeleteModal();
+            updateDashboardStats();
+            renderAccountsTable();
+            showToast('Đã xóa tài khoản khỏi hệ thống.', 'error');
+        }
+
+        function handleGlobalSearch(e) {
+            if (e.key === 'Enter') {
+                const query = e.target.value;
+                switchTab('manage-accounts');
+                document.getElementById('filter-search').value = query;
+                renderAccountsTable();
+            }
+        }
+
+        // --- 7. CẬP NHẬT THỐNG KÊ, LOGS & DUYỆT NỘI DUNG ---
+        function updateDashboardStats() {
+            const total = accounts.length;
+            const active = accounts.filter(a => a.status === 'active').length;
+            const locked = accounts.filter(a => a.status === 'locked').length;
+
+            document.getElementById('stat-total').textContent = total;
+            document.getElementById('stat-active').textContent = active;
+            document.getElementById('stat-locked').textContent = locked;
+            document.getElementById('sidebar-user-count').textContent = total;
+        }
+
+        function addAuditLog(action, status) {
+            auditLogs.unshift({
+                time: 'Vừa xong',
+                actor: 'Nguyễn Quốc Anh',
+                action,
+                ip: '14.232.118.45',
+                status
+            });
+            renderAuditLogs();
+        }
+
+        function renderAuditLogs() {
+            const tbody = document.getElementById('audit-logs-body');
+            const recentContainer = document.getElementById('dashboard-recent-logs');
+
+            tbody.innerHTML = auditLogs.map(log => `
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/30">
+                    <td class="py-3.5 px-6 text-xs text-slate-500">${log.time}</td>
+                    <td class="py-3.5 px-4 font-medium">${log.actor}</td>
+                    <td class="py-3.5 px-4">${log.action}</td>
+                    <td class="py-3.5 px-4 font-mono text-xs text-slate-500">${log.ip}</td>
+                    <td class="py-3.5 px-6">
+                        <span class="px-2.5 py-1 rounded-full text-xs font-medium ${log.status === 'Thành công' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400' : 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400'}">
+                            ${log.status}
+                        </span>
+                    </td>
+                </tr>
+            `).join('');
+
+            recentContainer.innerHTML = auditLogs.slice(0, 4).map(log => `
+                <div class="flex items-start gap-3 pb-3 border-b border-slate-100 dark:border-slate-700/60 last:border-none">
+                    <div class="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 mt-0.5 text-xs">
+                        <i class="fa-solid fa-clock-rotate-left"></i>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <p class="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">${log.action}</p>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Bởi ${log.actor} • ${log.time}</p>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderModerationList() {
+            const container = document.getElementById('moderation-list');
+            document.getElementById('sidebar-pending-count').textContent = pendingContents.length;
+
+            if (pendingContents.length === 0) {
+                container.innerHTML = `<div class="col-span-full bg-white dark:bg-slate-800 p-8 rounded-2xl text-center text-slate-500 text-sm border border-slate-200 dark:border-slate-700">Tuyệt vời! Không còn mục nào đang chờ kiểm duyệt.</div>`;
+                return;
+            }
+
+            container.innerHTML = pendingContents.map(item => `
+                <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="px-2.5 py-1 rounded-lg text-xs font-semibold ${item.type === 'report' ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300'}">
+                                ${item.category}
+                            </span>
+                            <span class="text-xs text-slate-400">${item.time}</span>
+                        </div>
+                        <h3 class="font-bold text-slate-900 dark:text-white text-base leading-snug">${item.title}</h3>
+                        <p class="text-xs text-slate-500 mt-2">Đăng bởi: <span class="font-medium text-slate-700 dark:text-slate-300">${item.author}</span></p>
+                    </div>
+                    <div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-700 flex gap-2">
+                        <button onclick="resolveModeration(${item.id}, true)" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors">
+                            Phê duyệt
+                        </button>
+                        <button onclick="resolveModeration(${item.id}, false)" class="flex-1 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-rose-600 hover:text-white text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors">
+                            Từ chối / Gỡ
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function resolveModeration(id, approved) {
+            const item = pendingContents.find(i => i.id === id);
+            pendingContents = pendingContents.filter(i => i.id !== id);
+            renderModerationList();
+            if (item) {
+                addAuditLog(`${approved ? 'Phê duyệt' : 'Gỡ bỏ'} nội dung #${id}`, 'Thành công');
+                showToast(approved ? 'Đã phê duyệt nội dung!' : 'Đã gỡ bỏ nội dung vi phạm.', approved ? 'success' : 'warning');
+            }
+        }
+
+        // --- 8. BIỂU ĐỒ CHART.JS ---
+        function initChart() {
+            const ctx = document.getElementById('activityChart').getContext('2d');
+            activityChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'CN'],
+                    datasets: [
+                        {
+                            label: 'Lượt đăng nhập',
+                            data: [820, 950, 1100, 1020, 1340, 1290, 1428],
+                            borderColor: '#4f46e5',
+                            backgroundColor: 'rgba(79, 70, 229, 0.1)',
+                            borderWidth: 2.5,
+                            fill: true,
+                            tension: 0.4
+                        },
+                        {
+                            label: 'Tài khoản mới',
+                            data: [12, 19, 15, 22, 30, 18, 25],
+                            borderColor: '#10b981',
+                            backgroundColor: 'transparent',
+                            borderWidth: 2,
+                            borderDash: [5, 5],
+                            tension: 0.4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: { usePointStyle: true, boxWidth: 8 }
+                        }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: 'rgba(148, 163, 184, 0.1)' } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        // --- 9. TOAST NOTIFICATION ---
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                warning: 'bg-amber-500 text-white',
+                info: 'bg-indigo-600 text-white'
+            };
+            const icons = {
+                success: 'fa-circle-check',
+                error: 'fa-circle-xmark',
+                warning: 'fa-triangle-exclamation',
+                info: 'fa-circle-info'
+            };
+
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg ${colors[type]} text-sm font-medium transform transition-all duration-300 translate-x-full opacity-0`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type]}"></i><span>${message}</span>`;
+
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-x-full', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('translate-x-full', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+    </script>
+</body>
+</html>
