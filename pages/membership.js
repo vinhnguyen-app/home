@@ -1,0 +1,98 @@
+// Dùng chung cho chon-trang.html và pages/guard.js:
+// kết nối Firestore, đọc phiên đăng nhập, đọc danh sách usercode và gói theo từng usercode.
+import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBbcGleQ0z1thJ8Ya0nlr-F2zOeW8IWAuo",
+  authDomain: "doanvinh-ap.firebaseapp.com",
+  projectId: "doanvinh-ap",
+  storageBucket: "doanvinh-ap.firebasestorage.app",
+  messagingSenderId: "278293855243",
+  appId: "1:278293855243:web:0cfad5d9a197ee5ca1db0e",
+  measurementId: "G-NWQF9PHF3B"
+};
+
+export const db = getFirestore(getApps().length ? getApp() : initializeApp(FIREBASE_CONFIG));
+
+// Đường dẫn tuyệt đối tính từ thư mục gốc của site (nơi có index.html)
+const SITE_ROOT = new URL('../', import.meta.url);
+export const siteUrl = path => new URL(path, SITE_ROOT).href;
+export const pageUrl = code => siteUrl(`pages/${code}.html`);
+
+export const DEFAULT_FEATURES = [
+  { key: 'thong-bao', name: 'Xem thông báo', tier: 'free' },
+  { key: 'ho-so', name: 'Hồ sơ cá nhân', tier: 'free' },
+  { key: 'bao-cao', name: 'Báo cáo nâng cao', tier: 'premium' },
+  { key: 'xuat-file', name: 'Xuất Excel / PDF', tier: 'premium' },
+  { key: 'ho-tro-uu-tien', name: 'Hỗ trợ ưu tiên', tier: 'premium' }
+];
+
+export function getSession() {
+  try { return JSON.parse(sessionStorage.getItem('aurora_session') || 'null'); } catch (e) { return null; }
+}
+export function setSession(patch) {
+  const s = { ...(getSession() || {}), ...patch };
+  sessionStorage.setItem('aurora_session', JSON.stringify(s));
+  return s;
+}
+export function logout() {
+  try { sessionStorage.removeItem('aurora_session'); } catch (e) {}
+  window.location.replace(siteUrl('index.html'));
+}
+
+export const isAdmin = u => !!u && (u.isadmin === true || String(u.isadmin).toLowerCase() === 'true');
+
+// Danh sách đăng ký theo usercode: [{ code, plan, planStartAt, planExpiresAt, premiumFeatures }]
+// Hỗ trợ dữ liệu cũ chỉ có 1 trường usercode + plan ở cấp user.
+export function getMemberships(u) {
+  const norm = (code, m) => ({
+    code: String(code).toLowerCase(),
+    plan: m && m.plan === 'premium' ? 'premium' : 'free',
+    planStartAt: (m && m.planStartAt) || '',
+    planExpiresAt: (m && m.planExpiresAt) || '',
+    premiumFeatures: m && Array.isArray(m.premiumFeatures) ? m.premiumFeatures : []
+  });
+  let list = [];
+  if (u && u.memberships && typeof u.memberships === 'object') list = Object.entries(u.memberships).map(([c, m]) => norm(c, m));
+  else if (u && (u.usercode || u.userCode)) list = [norm(u.usercode || u.userCode, u)];
+  return list.sort((a, b) => a.code.localeCompare(b.code));
+}
+
+export function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+export const fmtDay = s => s ? s.split('-').reverse().join('/') : '';
+
+// Trạng thái gói của 1 đăng ký: 'free' | 'active' | 'expired', kèm số ngày còn lại
+export function planInfo(m) {
+  if (!m || m.plan !== 'premium') return { state: 'free', daysLeft: null, text: 'Free' };
+  if (m.planExpiresAt && m.planExpiresAt < todayStr()) return { state: 'expired', daysLeft: 0, text: `Premium hết hạn ${fmtDay(m.planExpiresAt)}` };
+  const daysLeft = m.planExpiresAt ? Math.ceil((new Date(m.planExpiresAt + 'T23:59:59') - new Date()) / 86400000) : null;
+  return { state: 'active', daysLeft, text: m.planExpiresAt ? `Premium đến ${fmtDay(m.planExpiresAt)}` : 'Premium (không giới hạn)' };
+}
+
+export async function loadUser(username) {
+  const snap = await getDoc(doc(db, 'users', String(username).toLowerCase()));
+  return snap.exists() ? snap.data() : null;
+}
+export async function loadFeatureCatalog() {
+  try {
+    const snap = await getDoc(doc(db, 'settings', 'features'));
+    if (snap.exists() && Array.isArray(snap.data().features)) return snap.data().features;
+  } catch (e) { console.warn('Không đọc được danh mục chức năng', e); }
+  return DEFAULT_FEATURES;
+}
+
+// Lấy tiêu đề <title> của trang usercode để hiển thị tên web (null nếu chưa có trang)
+export async function fetchPageTitle(code) {
+  try {
+    const res = await fetch(pageUrl(code), { cache: 'no-store' });
+    if (!res.ok) return null;
+    const m = (await res.text()).match(/<title>([^<]*)<\/title>/i);
+    return m ? m[1].trim() : code;
+  } catch (e) {
+    return null;
+  }
+}

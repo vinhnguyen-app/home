@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chọn web làm việc</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "Segoe UI", Inter, system-ui, sans-serif; min-height: 100vh; background: linear-gradient(135deg, #eef2ff, #f0fdfa); color: #0f172a; }
+    header { display: flex; align-items: center; justify-content: space-between; padding: 18px 28px; background: rgba(255,255,255,.85); backdrop-filter: blur(8px); border-bottom: 1px solid #e2e8f0; }
+    .brand { font-weight: 800; font-size: 18px; color: #4f46e5; }
+    .who { display: flex; align-items: center; gap: 14px; font-size: 14px; }
+    .who small { color: #64748b; display: block; }
+    .btn { border: 0; border-radius: 10px; padding: 9px 16px; background: #4f46e5; color: #fff; font-weight: 600; cursor: pointer; }
+    main { max-width: 1080px; margin: 40px auto; padding: 0 24px; }
+    h1 { font-size: 28px; margin-bottom: 6px; }
+    .sub { color: #475569; margin-bottom: 28px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
+    .site { display: block; text-decoration: none; color: inherit; background: #fff; border-radius: 18px; padding: 22px; border: 1px solid #e2e8f0;
+            box-shadow: 0 6px 24px rgba(15,23,42,.06); transition: transform .15s, box-shadow .15s, border-color .15s; }
+    .site:hover { transform: translateY(-3px); box-shadow: 0 12px 32px rgba(79,70,229,.15); border-color: #a5b4fc; }
+    .site.disabled { opacity: .55; pointer-events: none; }
+    .site .icon { width: 46px; height: 46px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 22px; background: #eef2ff; margin-bottom: 14px; }
+    .site h3 { font-size: 18px; margin-bottom: 2px; }
+    .site code { color: #6366f1; font-size: 13px; }
+    .badge { display: inline-block; margin-top: 14px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .badge.free { background: #f1f5f9; color: #475569; }
+    .badge.active { background: #fef3c7; color: #92400e; }
+    .badge.soon { background: #ffedd5; color: #9a3412; }
+    .badge.expired { background: #ffe4e6; color: #9f1239; }
+    .empty { padding: 40px; text-align: center; background: #fff; border-radius: 18px; color: #64748b; }
+    body:not(.ready) main { visibility: hidden; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">🔀 Chọn web làm việc</div>
+    <div class="who">
+      <div><b data-user-name>...</b><small data-user-username></small></div>
+      <button type="button" class="btn" data-logout>Đăng xuất</button>
+    </div>
+  </header>
+  <main>
+    <h1>Xin chào, <span data-user-name>...</span>!</h1>
+    <p class="sub">Tài khoản của bạn được đăng ký nhiều web. Chọn web muốn vào; bạn có thể chuyển qua lại bất cứ lúc nào bằng ô "🔀" ở đầu mỗi trang.</p>
+    <div class="grid" id="sites"></div>
+  </main>
+
+  <script type="module">
+    import { getSession, setSession, logout, isAdmin, getMemberships, planInfo, loadUser, fetchPageTitle, pageUrl, siteUrl } from './pages/membership.js';
+
+    document.querySelectorAll('[data-logout]').forEach(b => b.addEventListener('click', logout));
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    const session = getSession();
+    if (!session || !session.username) {
+      logout();
+    } else {
+      const u = await loadUser(session.username);
+      if (!u || u.status === 'locked') {
+        alert('Tài khoản không còn hiệu lực. Vui lòng đăng nhập lại.');
+        logout();
+      } else {
+        const memberships = getMemberships(u);
+        const name = u.displayName || u.username;
+        document.querySelectorAll('[data-user-name]').forEach(el => { el.textContent = name; });
+        document.querySelectorAll('[data-user-username]').forEach(el => { el.textContent = '@' + u.username; });
+        setSession({ usercodes: memberships.map(m => m.code) });
+
+        const titles = await Promise.all(memberships.map(m => fetchPageTitle(m.code)));
+        const box = document.getElementById('sites');
+        const adminCard = isAdmin(u) ? `
+          <a class="site" href="${siteUrl('admin-page.html')}">
+            <div class="icon">🛠️</div><h3>Trang quản trị</h3><code>admin-page.html</code><br>
+            <span class="badge active">Admin</span>
+          </a>` : '';
+        box.innerHTML = adminCard + (memberships.length ? memberships.map((m, i) => {
+          const info = planInfo(m);
+          const cls = info.state === 'active' && info.daysLeft !== null && info.daysLeft <= 7 ? 'soon' : info.state;
+          const label = info.state === 'active' && info.daysLeft !== null ? `${info.text} · còn ${info.daysLeft} ngày` : info.text;
+          return `
+          <a class="site ${titles[i] ? '' : 'disabled'}" href="${pageUrl(m.code)}" data-code="${esc(m.code)}">
+            <div class="icon">🏢</div>
+            <h3>${esc(titles[i] || m.code)}</h3>
+            <code>${esc(m.code)}</code>${titles[i] ? '' : ' · <small>chưa có trang</small>'}<br>
+            <span class="badge ${cls}">${esc(label)}</span>
+          </a>`;
+        }).join('') : (adminCard ? '' : '<div class="empty">Tài khoản chưa được đăng ký web nào. Vui lòng liên hệ Admin.</div>'));
+        box.querySelectorAll('a[data-code]').forEach(a => a.addEventListener('click', () => setSession({ usercode: a.dataset.code })));
+        document.body.classList.add('ready');
+      }
+    }
+  </script>
+</body>
+</html>

@@ -377,9 +377,9 @@
                                 </div>
 
                                 <div>
-                                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Usercode (công ty / tập thể)</label>
-                                    <input type="text" id="new-usercode" list="usercode-presets" placeholder="VD: congty-a" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-300 dark:border-slate-600 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm transition-all">
-                                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Đăng nhập xong sẽ vào trang <code>pages/&lt;usercode&gt;.html</code>.</p>
+                                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Usercode (có thể nhiều mã, cách nhau bằng dấu phẩy)</label>
+                                    <input type="text" id="new-usercode" list="usercode-presets" placeholder="VD: congty-a, congty-b" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-300 dark:border-slate-600 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm transition-all">
+                                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Mỗi mã là một web <code>pages/&lt;usercode&gt;.html</code>. Gói bên dưới áp dụng cho tất cả mã vừa nhập; sửa riêng từng mã sau.</p>
                                 </div>
 
                                 <div>
@@ -543,7 +543,7 @@
                     </div>
 
                     <!-- Thẻ tổng quan, bấm để lọc -->
-                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="plan-summary"></div>
+                    <div class="grid grid-cols-2 lg:grid-cols-5 gap-3" id="plan-summary"></div>
 
                     <!-- Thanh công cụ -->
                     <div class="bg-white dark:bg-slate-800 p-3 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col lg:flex-row lg:items-center gap-3">
@@ -782,7 +782,7 @@
     <!-- MODAL: CHỈNH SỬA / XEM CHI TIẾT TÀI KHOẢN  -->
     <!-- ========================================== -->
     <div id="edit-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-lg lg:max-w-6xl w-full max-h-[92vh] overflow-y-auto border border-slate-200 dark:border-slate-700 shadow-2xl animate-fade-in">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-lg lg:max-w-7xl w-full max-h-[92vh] overflow-y-auto border border-slate-200 dark:border-slate-700 shadow-2xl animate-fade-in">
             <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
                 <h3 class="text-xl font-bold text-slate-900 dark:text-white">Chỉnh sửa thông tin tài khoản</h3>
                 <button onclick="closeEditModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
@@ -791,7 +791,7 @@
             </div>
             <!-- Tóm tắt tài khoản -->
             <div id="edit-summary" class="px-6 py-4 bg-slate-50 dark:bg-slate-900/40 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center gap-x-8 gap-y-3"></div>
-            <form id="edit-account-form" onsubmit="handleSaveEdit(event)" class="p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <form id="edit-account-form" onsubmit="handleSaveEdit(event)" class="p-6 grid grid-cols-1 lg:grid-cols-4 gap-6">
                 <input type="hidden" id="edit-id">
                 <div class="space-y-4">
                     <p class="flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-slate-100"><i class="fa-solid fa-id-card text-indigo-500"></i>Thông tin tài khoản</p>
@@ -841,10 +841,6 @@
                 <div class="space-y-4">
                     <p class="flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-slate-100"><i class="fa-solid fa-shield-halved text-indigo-500"></i>Truy cập &amp; bảo mật</p>
                 <div>
-                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Usercode (công ty / tập thể)</label>
-                    <input type="text" id="edit-usercode" list="usercode-presets" placeholder="VD: congty-a" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none focus:border-indigo-500">
-                </div>
-                <div>
                     <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Trang riêng (ghi đè usercode, tùy chọn)</label>
                     <input type="text" id="edit-redirect" list="redirect-presets" placeholder="Để trống để dùng trang mặc định" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none focus:border-indigo-500">
                 </div>
@@ -864,41 +860,15 @@
                     <textarea id="edit-notes" rows="2" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none"></textarea>
                 </div>
                 </div>
-                <div class="space-y-4">
-                    <p class="flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-slate-100"><i class="fa-solid fa-crown text-indigo-500"></i>Gói sử dụng &amp; thời hạn</p>
-                <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-700 space-y-3">
-                    <div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3">
-                        <div>
-                            <label class="block text-[11px] text-slate-500 mb-1">Gói</label>
-                            <select id="edit-plan" onchange="onPlanChange('edit')" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none focus:border-indigo-500">
-                                <option value="free">Free</option>
-                                <option value="premium">Premium</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-[11px] text-slate-500 mb-1">Bắt đầu</label>
-                            <input type="date" id="edit-plan-start" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none focus:border-indigo-500">
-                        </div>
-                        <div>
-                            <label class="block text-[11px] text-slate-500 mb-1">Hết hạn</label>
-                            <input type="date" id="edit-plan-expires" onchange="updatePlanStateLabel()" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none focus:border-indigo-500">
-                        </div>
+                <div class="space-y-4 lg:col-span-2">
+                    <div class="flex items-center justify-between">
+                        <p class="flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-slate-100"><i class="fa-solid fa-building text-indigo-500"></i>Usercode &amp; gói theo từng web</p>
+                        <button type="button" onclick="addEditMembership()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white"><i class="fa-solid fa-plus mr-1"></i>Thêm usercode</button>
                     </div>
-                    <div class="flex flex-wrap items-center gap-1.5">
-                        <span class="text-[11px] text-slate-500 mr-1">Gia hạn:</span>
-                        <button type="button" onclick="extendPlan('edit', 1)" class="px-2 py-0.5 text-xs rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">+1 tháng</button>
-                        <button type="button" onclick="extendPlan('edit', 3)" class="px-2 py-0.5 text-xs rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">+3 tháng</button>
-                        <button type="button" onclick="extendPlan('edit', 12)" class="px-2 py-0.5 text-xs rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">+1 năm</button>
-                        <button type="button" onclick="document.getElementById('edit-plan-expires').value=''" class="px-2 py-0.5 text-xs rounded-lg bg-slate-200 text-slate-700 dark:bg-slate-600 dark:text-slate-200">Không giới hạn</button>
-                        <span id="edit-plan-state" class="ml-auto text-[11px] font-semibold"></span>
-                    </div>
-                    <div>
-                        <p class="text-[11px] text-slate-500 mb-1">Chức năng cao cấp được dùng</p>
-                        <div id="edit-features" class="grid grid-cols-1 gap-2"></div>
-                    </div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Mỗi usercode là một web <code>pages/&lt;usercode&gt;.html</code>. Gói và thời hạn tính riêng cho từng usercode.</p>
+                    <div id="edit-memberships" class="space-y-3"></div>
                 </div>
-                </div>
-                <div class="lg:col-span-3 pt-4 border-t border-slate-200 dark:border-slate-700 flex justify-end gap-3">
+                <div class="lg:col-span-4 pt-4 border-t border-slate-200 dark:border-slate-700 flex justify-end gap-3">
                     <button type="button" onclick="closeEditModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700">Hủy</button>
                     <button type="submit" class="px-5 py-2 rounded-xl text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white">Cập nhật</button>
                 </div>
@@ -937,9 +907,11 @@
         //   username, displayName, email, passwordHash (SHA-256, salt = username, dùng để đăng nhập),
         //   password (mật khẩu dạng chữ thường để admin xem lại),
         //   role ('Admin' | 'Moderator' | 'Editor' | 'User'), isadmin (bool),
-        //   usercode (mã công ty / tập thể -> trang pages/<usercode>.html),
-        //   plan ('free' | 'premium'), planStartAt, planExpiresAt (chuỗi 'YYYY-MM-DD', trống = không giới hạn),
-        //   premiumFeatures (mảng mã chức năng cao cấp được bật),
+        //   usercodes (mảng mã web mà user được vào, mỗi mã -> trang pages/<usercode>.html),
+        //   memberships (map theo usercode): { "<usercode>": { plan ('free' | 'premium'),
+        //       planStartAt, planExpiresAt (chuỗi 'YYYY-MM-DD', trống = không giới hạn),
+        //       premiumFeatures (mảng mã chức năng cao cấp được bật), addedAt } }
+        //   -> gói & thời hạn tính theo từng cặp user + usercode.
         //   department, status ('active' | 'locked'), redirectUrl (trang đích sau đăng nhập),
         //   notes, createdAt, updatedAt, lastLoginAt, createdBy
         // Collection "auditLogs": { action, actor, actorUsername, status, createdAt }
@@ -988,6 +960,55 @@
             return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         }
 
+        // Đọc memberships (hỗ trợ dữ liệu cũ chỉ có 1 trường usercode + plan)
+        function normMembership(code, m) {
+            return {
+                code,
+                plan: m && m.plan === 'premium' ? 'premium' : 'free',
+                planStartAt: (m && m.planStartAt) || '',
+                planExpiresAt: (m && m.planExpiresAt) || '',
+                premiumFeatures: m && Array.isArray(m.premiumFeatures) ? [...m.premiumFeatures] : [],
+                addedAt: (m && m.addedAt) || ''
+            };
+        }
+        function readMemberships(d) {
+            let list = [];
+            if (d.memberships && typeof d.memberships === 'object') {
+                list = Object.entries(d.memberships).map(([code, m]) => normMembership(code.toLowerCase(), m));
+            } else if (d.usercode || d.userCode) {
+                list = [normMembership(String(d.usercode || d.userCode).toLowerCase(), d)];
+            }
+            return list.sort((a, b) => a.code.localeCompare(b.code));
+        }
+        function membershipsToFirestore(list) {
+            const map = {};
+            list.forEach(m => {
+                map[m.code] = { plan: m.plan, planStartAt: m.planStartAt, planExpiresAt: m.planExpiresAt, premiumFeatures: m.premiumFeatures, addedAt: m.addedAt || todayStr() };
+            });
+            return map;
+        }
+        // Dữ liệu ghi lên Firestore khi thay đổi danh sách usercode / gói (xóa các trường cũ)
+        async function membershipUpdate(list) {
+            const { deleteField } = await fsReady;
+            return {
+                memberships: membershipsToFirestore(list),
+                usercodes: list.map(m => m.code),
+                usercode: deleteField(), plan: deleteField(), planStartAt: deleteField(),
+                planExpiresAt: deleteField(), premiumFeatures: deleteField()
+            };
+        }
+        function membershipsSummaryHtml(acc) {
+            if (!acc.memberships.length) return '<span class="text-[11px] text-slate-400">Chưa có usercode</span>';
+            return acc.memberships.map(m => {
+                const st = planState(m);
+                const cls = st === 'active' ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/30'
+                    : st === 'expired' ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:border-rose-500/30'
+                    : 'bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:border-slate-600';
+                const label = st === 'active' ? `★ ${m.planExpiresAt ? fmtDay(m.planExpiresAt) : '∞'}` : st === 'expired' ? 'hết hạn' : 'Free';
+                return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-medium ${cls}"><i class="fa-solid fa-building"></i>${escapeHtml(m.code)} · ${label}</span>`;
+            }).join(' ');
+        }
+
         // Chuyển document Firestore thành object dùng cho giao diện
         function docToAccount(id, d) {
             return {
@@ -996,7 +1017,7 @@
                 fullName: d.displayName || d.username || id,
                 email: d.email || '',
                 role: isTrue(d.isadmin ?? d.isAdmin) ? 'Admin' : normalizeRole(d.role),
-                usercode: String(d.usercode || d.userCode || '').toLowerCase(),
+                memberships: readMemberships(d),
                 department: d.department || '-',
                 status: d.status === 'locked' ? 'locked' : 'active',
                 redirectUrl: d.redirectUrl || '',
@@ -1004,10 +1025,7 @@
                 createdAt: formatDate(d.createdAt),
                 lastLoginAt: d.lastLoginAt || null,
                 password: typeof d.password === 'string' ? d.password : '',
-                plan: d.plan === 'premium' ? 'premium' : 'free',
-                planStartAt: d.planStartAt || '',
-                planExpiresAt: d.planExpiresAt || '',
-                premiumFeatures: Array.isArray(d.premiumFeatures) ? d.premiumFeatures : []
+                get usercodes() { return this.memberships.map(m => m.code); }
             };
         }
 
@@ -1053,8 +1071,10 @@
                 : `<span class="text-[11px] font-semibold text-rose-600">Premium hết hạn ${fmtDay(acc.planExpiresAt)}</span>`;
         }
 
+        // --- Form tạo tài khoản: chọn chức năng cao cấp ---
         function renderFeatureChecks(prefix, selected) {
             const box = document.getElementById(`${prefix}-features`);
+            if (!box) return;
             const premium = featureCatalog.filter(f => f.tier === 'premium');
             box.innerHTML = premium.length ? premium.map(f => `
                 <label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
@@ -1065,6 +1085,9 @@
         function readFeatureChecks(prefix) {
             return [...document.querySelectorAll(`#${prefix}-features input[type=checkbox]:checked`)].map(i => i.value);
         }
+        function allPremiumKeys() {
+            return featureCatalog.filter(f => f.tier === 'premium').map(f => f.key);
+        }
         function onPlanChange(prefix) {
             const plan = document.getElementById(`${prefix}-plan`).value;
             if (plan === 'premium') {
@@ -1072,58 +1095,154 @@
                 const exp = document.getElementById(`${prefix}-plan-expires`);
                 if (!start.value) start.value = todayStr();
                 if (!exp.value) exp.value = addMonths(todayStr(), 1);
-                if (!readFeatureChecks(prefix).length) {
-                    renderFeatureChecks(prefix, featureCatalog.filter(f => f.tier === 'premium').map(f => f.key));
-                }
+                if (!readFeatureChecks(prefix).length) renderFeatureChecks(prefix, allPremiumKeys());
             }
-            updatePlanStateLabel();
         }
-        // Gia hạn: cộng thêm từ ngày hết hạn hiện tại (nếu còn hạn) hoặc từ hôm nay
         function extendPlan(prefix, months) {
             const planSel = document.getElementById(`${prefix}-plan`);
             if (planSel.value !== 'premium') { planSel.value = 'premium'; onPlanChange(prefix); }
             const exp = document.getElementById(`${prefix}-plan-expires`);
             const from = exp.value && exp.value >= todayStr() ? exp.value : todayStr();
             exp.value = addMonths(from, months);
-            updatePlanStateLabel();
-        }
-        function updatePlanStateLabel() {
-            const el = document.getElementById('edit-plan-state');
-            if (!el) return;
-            const st = planState({ plan: document.getElementById('edit-plan').value, planExpiresAt: document.getElementById('edit-plan-expires').value });
-            el.textContent = st === 'active' ? 'Đang còn hạn' : st === 'expired' ? 'Đã hết hạn (chỉ dùng chức năng Free)' : 'Gói Free';
-            el.className = 'ml-auto text-[11px] font-semibold ' + (st === 'active' ? 'text-emerald-600' : st === 'expired' ? 'text-rose-600' : 'text-slate-500');
         }
 
-        // ===== TAB GÓI & THỜI HẠN =====
-        let planFilter = 'all';
-        const planSelected = new Set();
-        function daysLeft(acc) {
-            if (!acc.planExpiresAt) return null;
-            return Math.ceil((new Date(acc.planExpiresAt + 'T23:59:59') - new Date()) / 86400000);
+        // Gia hạn: cộng thêm từ ngày hết hạn (nếu còn hạn) hoặc từ hôm nay (nếu đã hết hạn)
+        function extendMembership(m, months) {
+            const stillValid = m.plan === 'premium' && m.planExpiresAt && m.planExpiresAt >= todayStr();
+            m.plan = 'premium';
+            m.planExpiresAt = addMonths(stillValid ? m.planExpiresAt : todayStr(), months);
+            if (!stillValid) m.planStartAt = todayStr();
+            if (!m.premiumFeatures.length) m.premiumFeatures = allPremiumKeys();
+            return m;
         }
-        function planBucket(acc) {
-            const st = planState(acc);
+        function setMembershipPlan(m, plan) {
+            if (plan === 'premium' && m.plan !== 'premium') {
+                m.plan = 'premium';
+                if (!m.planStartAt || (m.planExpiresAt && m.planExpiresAt < todayStr())) m.planStartAt = todayStr();
+                if (!m.planExpiresAt || m.planExpiresAt < todayStr()) m.planExpiresAt = addMonths(todayStr(), 1);
+                if (!m.premiumFeatures.length) m.premiumFeatures = allPremiumKeys();
+            } else if (plan === 'free') {
+                m.plan = 'free';
+            }
+            return m;
+        }
+
+        // --- Cửa sổ sửa: danh sách usercode & gói (chỉnh trong bộ nhớ, lưu khi bấm Cập nhật) ---
+        let editMemberships = [];
+        const CHIP = 'px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors';
+        function membershipEditorHtml(m, i) {
+            const isP = m.plan === 'premium';
+            const inp = 'px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none focus:border-indigo-500';
+            return `
+            <div class="p-4 rounded-xl border ${isP ? 'border-amber-300 bg-amber-50/40 dark:border-amber-500/40 dark:bg-amber-500/5' : 'border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-700/30'} space-y-3">
+                <div class="flex flex-wrap items-center gap-3">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-building text-slate-400"></i>
+                        <input value="${escapeHtml(m.code)}" list="usercode-presets" placeholder="usercode" oninput="editMemberships[${i}].code=this.value.trim().toLowerCase()" class="${inp} w-40 font-mono">
+                    </div>
+                    <div class="inline-flex p-1 rounded-xl bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600">
+                        <button type="button" onclick="editMembershipPlan(${i}, 'free')" class="px-3 py-1 rounded-lg text-xs font-semibold ${!isP ? 'bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900' : 'text-slate-500'}">Free</button>
+                        <button type="button" onclick="editMembershipPlan(${i}, 'premium')" class="px-3 py-1 rounded-lg text-xs font-semibold ${isP ? 'bg-amber-500 text-white' : 'text-slate-500'}">★ Premium</button>
+                    </div>
+                    ${planStatusHtml(m)}
+                    <button type="button" onclick="removeEditMembership(${i})" title="Bỏ usercode này" class="ml-auto p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10"><i class="fa-solid fa-trash-can"></i></button>
+                </div>
+                ${isP ? `
+                <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                    <label class="flex items-center gap-1.5">Từ <input type="date" value="${m.planStartAt}" onchange="editMemberships[${i}].planStartAt=this.value; renderEditMemberships()" class="${inp} text-xs"></label>
+                    <label class="flex items-center gap-1.5">đến <input type="date" value="${m.planExpiresAt}" onchange="editMemberships[${i}].planExpiresAt=this.value; renderEditMemberships()" class="${inp} text-xs"></label>
+                    <span class="flex flex-wrap gap-1.5">
+                        <button type="button" onclick="editMembershipExtend(${i}, 1)" class="${CHIP} border-indigo-200 text-indigo-700 hover:bg-indigo-50 dark:border-indigo-500/40 dark:text-indigo-300">+1 tháng</button>
+                        <button type="button" onclick="editMembershipExtend(${i}, 3)" class="${CHIP} border-indigo-200 text-indigo-700 hover:bg-indigo-50 dark:border-indigo-500/40 dark:text-indigo-300">+3 tháng</button>
+                        <button type="button" onclick="editMembershipExtend(${i}, 12)" class="${CHIP} border-indigo-200 text-indigo-700 hover:bg-indigo-50 dark:border-indigo-500/40 dark:text-indigo-300">+1 năm</button>
+                        <button type="button" onclick="editMemberships[${i}].planExpiresAt=''; renderEditMemberships()" class="${CHIP} border-slate-200 text-slate-600 dark:border-slate-600 dark:text-slate-300">Không giới hạn</button>
+                    </span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-xs text-slate-500 mr-1">Chức năng:</span>
+                    ${featureChipsHtml(m.premiumFeatures, key => `editMembershipFeature(${i}, '${key}')`)}
+                </div>` : '<p class="text-xs text-slate-400">Chỉ dùng chức năng Free trên web này.</p>'}
+            </div>`;
+        }
+        function featureChipsHtml(selected, onclickFn) {
+            const premium = featureCatalog.filter(f => f.tier === 'premium');
+            if (!premium.length) return '<span class="text-xs text-slate-400">Chưa có chức năng Premium trong danh mục</span>';
+            return premium.map(f => {
+                const on = selected.includes(f.key);
+                return `<button type="button" onclick="${onclickFn(escapeHtml(f.key))}" class="${CHIP} ${on ? 'bg-amber-500 border-amber-500 text-white' : 'border-slate-200 text-slate-400 line-through dark:border-slate-600'}">${on ? '✓ ' : ''}${escapeHtml(f.name)}</button>`;
+            }).join('');
+        }
+        function renderEditMemberships() {
+            const box = document.getElementById('edit-memberships');
+            box.innerHTML = editMemberships.length ? editMemberships.map(membershipEditorHtml).join('')
+                : '<div class="p-6 rounded-xl border border-dashed border-slate-300 dark:border-slate-600 text-center text-sm text-slate-400">Chưa có usercode nào. Bấm "Thêm usercode".</div>';
+        }
+        function addEditMembership() {
+            editMemberships.push(normMembership('', { addedAt: todayStr() }));
+            renderEditMemberships();
+            const inputs = document.querySelectorAll('#edit-memberships input[list="usercode-presets"]');
+            if (inputs.length) inputs[inputs.length - 1].focus();
+        }
+        function removeEditMembership(i) {
+            const code = editMemberships[i].code;
+            if (code && !confirm(`Bỏ usercode "${code}" khỏi tài khoản này? (gói của mã này cũng bị xóa khi bấm Cập nhật)`)) return;
+            editMemberships.splice(i, 1);
+            renderEditMemberships();
+        }
+        function editMembershipPlan(i, plan) { setMembershipPlan(editMemberships[i], plan); renderEditMemberships(); }
+        function editMembershipExtend(i, months) { extendMembership(editMemberships[i], months); renderEditMemberships(); }
+        function editMembershipFeature(i, key) {
+            const set = new Set(editMemberships[i].premiumFeatures);
+            set.has(key) ? set.delete(key) : set.add(key);
+            editMemberships[i].premiumFeatures = [...set];
+            renderEditMemberships();
+        }
+        // Kiểm tra danh sách usercode trước khi lưu
+        function validateMemberships(list) {
+            const codes = list.map(m => m.code);
+            if (codes.some(c => !/^[a-z0-9_-]{1,50}$/.test(c))) { showToast('Usercode chỉ gồm chữ thường, số, gạch dưới, gạch ngang (tối đa 50 ký tự).', 'error'); return false; }
+            if (new Set(codes).size !== codes.length) { showToast('Một usercode bị nhập trùng.', 'error'); return false; }
+            return true;
+        }
+
+
+        // ===== TAB GÓI & THỜI HẠN (mỗi thẻ = 1 cặp user + usercode) =====
+        let planFilter = 'all';
+        const planSelected = new Set();   // khóa "username|usercode"
+        const pairKey = (id, code) => `${id}|${code}`;
+        function daysLeft(m) {
+            if (!m.planExpiresAt) return null;
+            return Math.ceil((new Date(m.planExpiresAt + 'T23:59:59') - new Date()) / 86400000);
+        }
+        function planBucket(m) {
+            const st = planState(m);
             if (st === 'none') return 'free';
             if (st === 'expired') return 'expired';
-            const d = daysLeft(acc);
+            const d = daysLeft(m);
             return d !== null && d <= 7 ? 'soon' : 'active';
+        }
+        function allPairs() {
+            const pairs = [];
+            accounts.forEach(acc => acc.memberships.forEach(m => pairs.push({ acc, m })));
+            return pairs;
         }
 
         function renderPlanSummary() {
-            const counts = { all: accounts.length, active: 0, soon: 0, expired: 0, free: 0 };
-            accounts.forEach(a => counts[planBucket(a)]++);
+            const pairs = allPairs();
+            const counts = { all: pairs.length, active: 0, soon: 0, expired: 0, free: 0, none: accounts.filter(a => !a.memberships.length).length };
+            pairs.forEach(({ m }) => counts[planBucket(m)]++);
             const cards = [
-                ['all', 'Tất cả', counts.all, 'fa-users', 'text-slate-600 bg-slate-100 dark:bg-slate-700 dark:text-slate-200'],
+                ['all', 'Tất cả đăng ký (user + usercode)', counts.all, 'fa-layer-group', 'text-slate-600 bg-slate-100 dark:bg-slate-700 dark:text-slate-200'],
                 ['active', 'Premium còn hạn', counts.active + counts.soon, 'fa-crown', 'text-amber-600 bg-amber-50 dark:bg-amber-500/10'],
                 ['soon', 'Sắp hết hạn (≤ 7 ngày)', counts.soon, 'fa-hourglass-half', 'text-orange-600 bg-orange-50 dark:bg-orange-500/10'],
-                ['expired', 'Đã hết hạn', counts.expired, 'fa-circle-exclamation', 'text-rose-600 bg-rose-50 dark:bg-rose-500/10']
+                ['expired', 'Đã hết hạn', counts.expired, 'fa-circle-exclamation', 'text-rose-600 bg-rose-50 dark:bg-rose-500/10'],
+                ['none', 'User chưa có usercode', counts.none, 'fa-user-slash', 'text-slate-500 bg-slate-100 dark:bg-slate-700']
             ];
             document.getElementById('plan-summary').innerHTML = cards.map(([k, label, n, icon, cls]) => `
                 <button type="button" onclick="planFilter='${k}'; renderPlansTab()" class="text-left p-4 rounded-2xl border ${planFilter === k ? 'border-indigo-500 ring-2 ring-indigo-500/20' : 'border-slate-200 dark:border-slate-700'} bg-white dark:bg-slate-800 shadow-sm">
-                    <div class="flex items-center justify-between">
+                    <div class="flex items-center justify-between gap-2">
                         <span class="text-xs font-medium text-slate-500">${label}</span>
-                        <span class="w-8 h-8 rounded-xl flex items-center justify-center ${cls}"><i class="fa-solid ${icon} text-sm"></i></span>
+                        <span class="w-8 h-8 shrink-0 rounded-xl flex items-center justify-center ${cls}"><i class="fa-solid ${icon} text-sm"></i></span>
                     </div>
                     <p class="text-2xl font-bold text-slate-900 dark:text-white mt-1">${n}</p>
                 </button>`).join('');
@@ -1132,74 +1251,75 @@
             badge.classList.toggle('hidden', counts.expired === 0);
         }
 
-        function planStatusHtml(acc) {
-            const st = planState(acc);
+        function planStatusHtml(m) {
+            const st = planState(m);
             if (st === 'none') return '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">Gói Free</span>';
-            if (st === 'expired') return `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300">Hết hạn ${Math.abs(daysLeft(acc))} ngày trước</span>`;
-            const d = daysLeft(acc);
+            if (st === 'expired') return `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300">Hết hạn ${Math.abs(daysLeft(m))} ngày trước</span>`;
+            const d = daysLeft(m);
             if (d === null) return '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">Không giới hạn</span>';
             return `<span class="px-2.5 py-1 rounded-full text-xs font-semibold ${d <= 7 ? 'bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'}">Còn ${d} ngày</span>`;
         }
-        // Thanh tiến độ: phần thời gian đã dùng trong kỳ
-        function planProgressHtml(acc) {
-            if (planState(acc) === 'none' || !acc.planExpiresAt) return '';
-            const start = acc.planStartAt ? new Date(acc.planStartAt + 'T00:00:00') : null;
-            const end = new Date(acc.planExpiresAt + 'T23:59:59');
+        function planProgressHtml(m) {
+            if (planState(m) === 'none' || !m.planExpiresAt) return '';
+            const start = m.planStartAt ? new Date(m.planStartAt + 'T00:00:00') : null;
+            const end = new Date(m.planExpiresAt + 'T23:59:59');
             let pct = 100;
             if (start && end > start) pct = Math.min(100, Math.max(0, (Date.now() - start) / (end - start) * 100));
-            const color = planState(acc) === 'expired' ? 'bg-rose-500' : (daysLeft(acc) <= 7 ? 'bg-orange-500' : 'bg-emerald-500');
+            const color = planState(m) === 'expired' ? 'bg-rose-500' : (daysLeft(m) <= 7 ? 'bg-orange-500' : 'bg-emerald-500');
             return `<div class="h-1.5 rounded-full bg-slate-100 dark:bg-slate-700 overflow-hidden"><div class="h-full ${color}" style="width:${pct.toFixed(0)}%"></div></div>`;
         }
 
-        function planCardHtml(acc) {
-            const isPremium = acc.plan === 'premium';
-            const id = escapeHtml(acc.id);
-            const premiumFeatures = featureCatalog.filter(f => f.tier === 'premium');
-            const chip = 'px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors';
+        function planCardHtml({ acc, m }) {
+            const isPremium = m.plan === 'premium';
+            const id = escapeHtml(acc.id), code = escapeHtml(m.code);
+            const key = pairKey(acc.id, m.code);
+            const args = `'${id}', '${code}'`;
             return `
-            <div class="bg-white dark:bg-slate-800 rounded-2xl border ${planSelected.has(acc.id) ? 'border-indigo-500' : 'border-slate-200 dark:border-slate-700'} shadow-sm p-4 space-y-3" id="plan-card-${id}">
+            <div class="bg-white dark:bg-slate-800 rounded-2xl border ${planSelected.has(key) ? 'border-indigo-500' : 'border-slate-200 dark:border-slate-700'} shadow-sm p-4 space-y-3">
                 <div class="flex items-center gap-3">
-                    <input type="checkbox" ${planSelected.has(acc.id) ? 'checked' : ''} onchange="togglePlanSelect('${id}', this.checked)" class="w-4 h-4 rounded border-slate-300" title="Chọn để chỉnh hàng loạt">
+                    <input type="checkbox" ${planSelected.has(key) ? 'checked' : ''} onchange="togglePlanSelect('${escapeHtml(key)}', this.checked)" class="w-4 h-4 rounded border-slate-300" title="Chọn để chỉnh hàng loạt">
                     <img src="https://ui-avatars.com/api/?name=${encodeURIComponent(acc.fullName)}&background=random&color=fff" class="w-9 h-9 rounded-xl">
                     <div class="min-w-0 flex-1">
-                        <p class="font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(acc.fullName)}</p>
-                        <p class="text-xs text-slate-500 truncate">@${id}${acc.usercode ? ' · ' + escapeHtml(acc.usercode) : ''}</p>
+                        <p class="font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(acc.fullName)} <span class="font-normal text-slate-400">@${id}</span></p>
+                        <p class="text-sm font-mono font-semibold text-indigo-600 dark:text-indigo-400 truncate"><i class="fa-solid fa-building mr-1"></i>${code}</p>
                     </div>
-                    ${planStatusHtml(acc)}
+                    ${planStatusHtml(m)}
                 </div>
-
                 <div class="flex flex-wrap items-center gap-3">
-                    <!-- Công tắc gói -->
                     <div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-700">
-                        <button type="button" onclick="setPlan('${id}', 'free')" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${!isPremium ? 'bg-white dark:bg-slate-600 shadow text-slate-900 dark:text-white' : 'text-slate-500'}">Free</button>
-                        <button type="button" onclick="setPlan('${id}', 'premium')" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${isPremium ? 'bg-amber-500 shadow text-white' : 'text-slate-500'}">★ Premium</button>
+                        <button type="button" onclick="setPlan(${args}, 'free')" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${!isPremium ? 'bg-white dark:bg-slate-600 shadow text-slate-900 dark:text-white' : 'text-slate-500'}">Free</button>
+                        <button type="button" onclick="setPlan(${args}, 'premium')" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${isPremium ? 'bg-amber-500 shadow text-white' : 'text-slate-500'}">★ Premium</button>
                     </div>
                     ${isPremium ? `
                     <label class="flex items-center gap-1.5 text-xs text-slate-500">Từ
-                        <input type="date" value="${acc.planStartAt || ''}" onchange="savePlan('${id}', { planStartAt: this.value })" class="px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-xs text-slate-800 dark:text-slate-100">
+                        <input type="date" value="${m.planStartAt || ''}" onchange="savePlan(${args}, { planStartAt: this.value })" class="px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-xs text-slate-800 dark:text-slate-100">
                     </label>
                     <label class="flex items-center gap-1.5 text-xs text-slate-500">đến
-                        <input type="date" value="${acc.planExpiresAt || ''}" onchange="savePlan('${id}', { planExpiresAt: this.value })" class="px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-xs text-slate-800 dark:text-slate-100">
+                        <input type="date" value="${m.planExpiresAt || ''}" onchange="savePlan(${args}, { planExpiresAt: this.value })" class="px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-xs text-slate-800 dark:text-slate-100">
                     </label>` : ''}
                 </div>
-
                 ${isPremium ? `
-                ${planProgressHtml(acc)}
+                ${planProgressHtml(m)}
                 <div class="flex flex-wrap items-center gap-1.5">
                     <span class="text-xs text-slate-500 mr-1">Gia hạn:</span>
-                    <button type="button" onclick="quickExtend('${id}', 1)" class="${chip} border-indigo-200 text-indigo-700 hover:bg-indigo-50 dark:border-indigo-500/40 dark:text-indigo-300">+1 tháng</button>
-                    <button type="button" onclick="quickExtend('${id}', 3)" class="${chip} border-indigo-200 text-indigo-700 hover:bg-indigo-50 dark:border-indigo-500/40 dark:text-indigo-300">+3 tháng</button>
-                    <button type="button" onclick="quickExtend('${id}', 6)" class="${chip} border-indigo-200 text-indigo-700 hover:bg-indigo-50 dark:border-indigo-500/40 dark:text-indigo-300">+6 tháng</button>
-                    <button type="button" onclick="quickExtend('${id}', 12)" class="${chip} border-indigo-200 text-indigo-700 hover:bg-indigo-50 dark:border-indigo-500/40 dark:text-indigo-300">+1 năm</button>
-                    <button type="button" onclick="savePlan('${id}', { planExpiresAt: '' })" class="${chip} border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300">Không giới hạn</button>
+                    ${[1, 3, 6, 12].map(n => `<button type="button" onclick="quickExtend(${args}, ${n})" class="${CHIP} border-indigo-200 text-indigo-700 hover:bg-indigo-50 dark:border-indigo-500/40 dark:text-indigo-300">+${n === 12 ? '1 năm' : n + ' tháng'}</button>`).join('')}
+                    <button type="button" onclick="savePlan(${args}, { planExpiresAt: '' })" class="${CHIP} border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300">Không giới hạn</button>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5">
                     <span class="text-xs text-slate-500 mr-1">Chức năng:</span>
-                    ${premiumFeatures.length ? premiumFeatures.map(f => {
-                        const on = acc.premiumFeatures.includes(f.key);
-                        return `<button type="button" onclick="toggleFeature('${id}', '${escapeHtml(f.key)}')" class="${chip} ${on ? 'bg-amber-500 border-amber-500 text-white' : 'border-slate-200 text-slate-400 line-through dark:border-slate-600'}">${on ? '✓ ' : ''}${escapeHtml(f.name)}</button>`;
-                    }).join('') : '<span class="text-xs text-slate-400">Chưa có chức năng Premium trong danh mục</span>'}
-                </div>` : '<p class="text-xs text-slate-400">Chỉ dùng được các chức năng Free. Bấm ★ Premium để nâng cấp.</p>'}
+                    ${featureChipsHtml(m.premiumFeatures, k => `toggleFeature(${args}, '${k}')`)}
+                </div>` : '<p class="text-xs text-slate-400">Chỉ dùng được các chức năng Free trên web này. Bấm ★ Premium để nâng cấp.</p>'}
+            </div>`;
+        }
+        function noCodeCardHtml(acc) {
+            return `
+            <div class="bg-white dark:bg-slate-800 rounded-2xl border border-dashed border-slate-300 dark:border-slate-600 p-4 flex items-center gap-3">
+                <img src="https://ui-avatars.com/api/?name=${encodeURIComponent(acc.fullName)}&background=random&color=fff" class="w-9 h-9 rounded-xl">
+                <div class="min-w-0 flex-1">
+                    <p class="font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(acc.fullName)} <span class="font-normal text-slate-400">@${escapeHtml(acc.id)}</span></p>
+                    <p class="text-xs text-slate-400">Chưa có usercode nào</p>
+                </div>
+                <button type="button" onclick="openEditModal('${escapeHtml(acc.id)}'); setTimeout(addEditMembership, 50)" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white"><i class="fa-solid fa-plus mr-1"></i>Thêm usercode</button>
             </div>`;
         }
 
@@ -1207,97 +1327,83 @@
             if (!document.getElementById('plan-list')) return;
             renderPlanSummary();
             const q = (document.getElementById('plan-search').value || '').toLowerCase();
-            const list = accounts.filter(a => {
-                const b = planBucket(a);
-                const okFilter = planFilter === 'all' || planFilter === b || (planFilter === 'active' && b === 'soon');
-                const okSearch = !q || a.fullName.toLowerCase().includes(q) || a.username.includes(q) || a.usercode.includes(q);
-                return okFilter && okSearch;
-            });
-            document.getElementById('plan-list').innerHTML = list.map(planCardHtml).join('');
-            document.getElementById('plan-empty').classList.toggle('hidden', list.length > 0);
+            const match = acc => !q || acc.fullName.toLowerCase().includes(q) || acc.username.includes(q);
+            let html = '', n = 0;
+            if (planFilter === 'none') {
+                const list = accounts.filter(a => !a.memberships.length && match(a));
+                html = list.map(noCodeCardHtml).join(''); n = list.length;
+            } else {
+                const list = allPairs().filter(({ acc, m }) => {
+                    const b = planBucket(m);
+                    const okFilter = planFilter === 'all' || planFilter === b || (planFilter === 'active' && b === 'soon');
+                    return okFilter && (match(acc) || m.code.includes(q));
+                });
+                html = list.map(planCardHtml).join(''); n = list.length;
+            }
+            document.getElementById('plan-list').innerHTML = html;
+            document.getElementById('plan-empty').classList.toggle('hidden', n > 0);
             document.getElementById('plan-bulk-count').textContent = planSelected.size;
             document.getElementById('plan-bulk').classList.toggle('hidden', planSelected.size === 0);
         }
 
-        function togglePlanSelect(id, checked) {
-            checked ? planSelected.add(id) : planSelected.delete(id);
+        function togglePlanSelect(key, checked) {
+            checked ? planSelected.add(key) : planSelected.delete(key);
             renderPlansTab();
         }
 
-        // Lưu thay đổi gói của 1 tài khoản lên Firestore
-        async function savePlan(id, changes, silent = false) {
+        // Lưu gói của 1 cặp user + usercode lên Firestore
+        async function saveMemberships(acc, list, logText, silent = false) {
+            const { db, doc, updateDoc, serverTimestamp } = await fsReady;
+            await updateDoc(doc(db, 'users', acc.id), { ...(await membershipUpdate(list)), updatedAt: serverTimestamp() });
+            acc.memberships = list;
+            if (!silent && logText) await addAuditLog(logText, 'Thành công');
+        }
+        async function changeMembership(id, code, mutate, silent = false) {
             const acc = accounts.find(a => a.id === id);
             if (!acc) return;
+            const list = acc.memberships.map(m => normMembership(m.code, m));
+            const m = list.find(x => x.code === code);
+            if (!m) return;
+            mutate(m);
             try {
-                const { db, doc, updateDoc, serverTimestamp } = await fsReady;
-                await updateDoc(doc(db, 'users', id), { ...changes, updatedAt: serverTimestamp() });
-                Object.assign(acc, changes);
-                if (!silent) {
-                    await addAuditLog(`Cập nhật gói của ${id}: ${acc.plan === 'premium' ? 'Premium' + (acc.planExpiresAt ? ' đến ' + fmtDay(acc.planExpiresAt) : ' không giới hạn') : 'Free'}`, 'Thành công');
-                    showToast(`Đã lưu gói của ${acc.fullName}`, 'success');
-                }
-                renderPlansTab();
-                renderAccountsTable();
+                const desc = m.plan === 'premium' ? 'Premium' + (m.planExpiresAt ? ' đến ' + fmtDay(m.planExpiresAt) : ' không giới hạn') : 'Free';
+                await saveMemberships(acc, list, `Cập nhật gói ${id} / ${code}: ${desc}`, silent);
+                if (!silent) showToast(`Đã lưu gói ${code} của ${acc.fullName}`, 'success');
             } catch (err) {
                 console.error(err);
                 showToast('Lỗi khi lưu: ' + (err.message || err), 'error');
-                renderPlansTab();
             }
+            renderPlansTab();
+            renderAccountsTable();
         }
-
-        function setPlan(id, plan) {
-            const acc = accounts.find(a => a.id === id);
-            if (!acc || acc.plan === plan) return;
-            if (plan === 'premium') {
-                const changes = { plan: 'premium' };
-                if (!acc.planStartAt || planState({ ...acc, plan: 'premium' }) === 'expired') changes.planStartAt = todayStr();
-                if (!acc.planExpiresAt || acc.planExpiresAt < todayStr()) changes.planExpiresAt = addMonths(todayStr(), 1);
-                if (!acc.premiumFeatures.length) changes.premiumFeatures = featureCatalog.filter(f => f.tier === 'premium').map(f => f.key);
-                return savePlan(id, changes);
-            }
-            return savePlan(id, { plan: 'free' });
-        }
-
-        // Gia hạn cộng thêm từ ngày hết hạn (nếu còn hạn) hoặc từ hôm nay (nếu đã hết hạn)
-        function extendChanges(acc, months) {
-            const stillValid = acc.planExpiresAt && acc.planExpiresAt >= todayStr();
-            const changes = { plan: 'premium', planExpiresAt: addMonths(stillValid ? acc.planExpiresAt : todayStr(), months) };
-            if (!stillValid) changes.planStartAt = todayStr();
-            if (!acc.premiumFeatures.length) changes.premiumFeatures = featureCatalog.filter(f => f.tier === 'premium').map(f => f.key);
-            return changes;
-        }
-        function quickExtend(id, months) {
-            const acc = accounts.find(a => a.id === id);
-            if (acc) return savePlan(id, extendChanges(acc, months));
-        }
-
-        function toggleFeature(id, key) {
-            const acc = accounts.find(a => a.id === id);
-            if (!acc) return;
-            const set = new Set(acc.premiumFeatures);
+        const savePlan = (id, code, changes, silent) => changeMembership(id, code, m => Object.assign(m, changes), silent);
+        const setPlan = (id, code, plan) => changeMembership(id, code, m => setMembershipPlan(m, plan));
+        const quickExtend = (id, code, months) => changeMembership(id, code, m => extendMembership(m, months));
+        const toggleFeature = (id, code, key) => changeMembership(id, code, m => {
+            const set = new Set(m.premiumFeatures);
             set.has(key) ? set.delete(key) : set.add(key);
-            return savePlan(id, { premiumFeatures: [...set] });
-        }
+            m.premiumFeatures = [...set];
+        });
 
         async function bulkPlan(action, months) {
-            const ids = [...planSelected];
-            if (!ids.length) return;
+            const keys = [...planSelected];
+            if (!keys.length) return;
             const label = { extend: `gia hạn +${months} tháng`, unlimited: 'đặt Premium không giới hạn', free: 'chuyển về Free' }[action];
-            if (!confirm(`Áp dụng "${label}" cho ${ids.length} tài khoản?`)) return;
-            for (const id of ids) {
-                const acc = accounts.find(a => a.id === id);
-                if (!acc) continue;
-                let changes;
-                if (action === 'extend') changes = extendChanges(acc, months);
-                else if (action === 'unlimited') changes = { ...extendChanges(acc, 0), planExpiresAt: '' };
-                else changes = { plan: 'free' };
-                await savePlan(id, changes, true);
+            if (!confirm(`Áp dụng "${label}" cho ${keys.length} đăng ký?`)) return;
+            for (const key of keys) {
+                const [id, code] = key.split('|');
+                await changeMembership(id, code, m => {
+                    if (action === 'extend') extendMembership(m, months);
+                    else if (action === 'unlimited') { setMembershipPlan(m, 'premium'); m.planExpiresAt = ''; }
+                    else m.plan = 'free';
+                }, true);
             }
-            await addAuditLog(`Chỉnh gói hàng loạt (${label}) cho ${ids.length} tài khoản`, 'Thành công');
+            await addAuditLog(`Chỉnh gói hàng loạt (${label}) cho ${keys.length} đăng ký`, 'Thành công');
             planSelected.clear();
             renderPlansTab();
-            showToast(`Đã ${label} cho ${ids.length} tài khoản`, 'success');
+            showToast(`Đã ${label} cho ${keys.length} đăng ký`, 'success');
         }
+
 
         async function loadFeatureCatalog() {
             try {
@@ -1425,7 +1531,7 @@
             const snap = await getDocs(collection(db, 'users'));
             accounts = snap.docs.map(d => docToAccount(d.id, d.data()))
                 .sort((a, b) => a.fullName.localeCompare(b.fullName, 'vi'));
-            const codes = [...new Set(accounts.map(a => a.usercode).filter(Boolean))].sort();
+            const codes = [...new Set(accounts.flatMap(a => a.usercodes))].sort();
             document.getElementById('usercode-presets').innerHTML = codes.map(c => `<option value="${escapeHtml(c)}"></option>`).join('');
             updateDashboardStats();
             renderAccountsTable();
@@ -1558,12 +1664,13 @@
             const isActive = document.getElementById('new-status').checked;
             const redirectUrl = document.getElementById('new-redirect').value.trim();
             const notes = document.getElementById('new-notes').value.trim();
-            const usercode = readUsercode('new-usercode');
-            if (usercode === null) return;
+            const codes = [...new Set(document.getElementById('new-usercode').value.split(/[,;\s]+/).map(c => c.trim().toLowerCase()).filter(Boolean))];
             const plan = document.getElementById('new-plan').value;
             const planStartAt = document.getElementById('new-plan-start').value;
             const planExpiresAt = document.getElementById('new-plan-expires').value;
             const premiumFeatures = readFeatureChecks('new');
+            const newMemberships = codes.map(code => normMembership(code, { plan, planStartAt, planExpiresAt, premiumFeatures, addedAt: todayStr() }));
+            if (!validateMemberships(newMemberships)) return;
 
             if (!/^[a-z0-9._-]{3,40}$/.test(username)) {
                 showToast('Username chỉ gồm chữ thường, số, dấu chấm, gạch dưới, gạch ngang (3–40 ký tự).', 'error');
@@ -1587,11 +1694,8 @@
                     password,
                     role,
                     isadmin: role === 'Admin',
-                    usercode,
-                    plan,
-                    planStartAt,
-                    planExpiresAt,
-                    premiumFeatures,
+                    usercodes: codes,
+                    memberships: membershipsToFirestore(newMemberships),
                     department,
                     status: isActive ? 'active' : 'locked',
                     redirectUrl,
@@ -1637,7 +1741,7 @@
                 const matchSearch = acc.fullName.toLowerCase().includes(search) ||
                                     acc.username.toLowerCase().includes(search) ||
                                     acc.email.toLowerCase().includes(search) ||
-                                    acc.usercode.includes(search);
+                                    acc.usercodes.some(c => c.includes(search));
                 const matchRole = roleFilter === 'ALL' || acc.role === roleFilter;
                 const matchStatus = statusFilter === 'ALL' || acc.status === statusFilter;
                 return matchSearch && matchRole && matchStatus;
@@ -1664,12 +1768,12 @@
                                 ${showPasswords ? (acc.password
                                     ? `<p class="text-[11px] text-amber-600 mt-0.5 font-mono"><i class="fa-solid fa-key mr-1"></i>${escapeHtml(acc.password)} <button onclick="copyPassword('${acc.id}')" title="Sao chép" class="ml-1 text-slate-400 hover:text-indigo-600"><i class="fa-regular fa-copy"></i></button></p>`
                                     : `<p class="text-[11px] text-slate-400 mt-0.5"><i class="fa-solid fa-key mr-1"></i>Chưa lưu được (đặt lại mật khẩu để xem)</p>`) : ''}
-                                ${acc.usercode ? `<p class="text-[11px] text-emerald-600 mt-0.5"><i class="fa-solid fa-building mr-1"></i>${escapeHtml(acc.usercode)}</p>` : ''}
+                                <div class="mt-1 flex flex-wrap gap-1">${membershipsSummaryHtml(acc)}</div>
                                 ${acc.redirectUrl ? `<p class="text-[11px] text-indigo-500 mt-0.5"><i class="fa-solid fa-arrow-right-to-bracket mr-1"></i>${escapeHtml(acc.redirectUrl)}</p>` : ''}
                             </div>
                         </div>
                     </td>
-                    <td class="py-3.5 px-4">${getRoleBadge(acc.role)}<div class="mt-1">${planBadge(acc)}</div></td>
+                    <td class="py-3.5 px-4">${getRoleBadge(acc.role)}</td>
                     <td class="py-3.5 px-4 text-slate-600 dark:text-slate-300">${escapeHtml(acc.department)}</td>
                     <td class="py-3.5 px-4">
                         ${acc.status === 'active'
@@ -1735,12 +1839,8 @@
             document.getElementById('edit-notes').value = acc.notes || '';
             document.getElementById('edit-email').value = acc.email || '';
             document.getElementById('edit-redirect').value = acc.redirectUrl || '';
-            document.getElementById('edit-usercode').value = acc.usercode || '';
-            document.getElementById('edit-plan').value = acc.plan;
-            document.getElementById('edit-plan-start').value = acc.planStartAt || '';
-            document.getElementById('edit-plan-expires').value = acc.planExpiresAt || '';
-            renderFeatureChecks('edit', acc.premiumFeatures);
-            updatePlanStateLabel();
+            editMemberships = acc.memberships.map(m => normMembership(m.code, m));
+            renderEditMemberships();
             renderEditSummary(acc);
             document.getElementById('edit-password').value = '';
 
@@ -1763,8 +1863,7 @@
                 </div>
                 ${item('Vai trò', getRoleBadge(acc.role))}
                 ${item('Trạng thái', acc.status === 'active' ? '<span class="text-emerald-600">Đang hoạt động</span>' : '<span class="text-rose-600">Đã bị khóa</span>')}
-                ${item('Usercode', acc.usercode ? escapeHtml(acc.usercode) : '<span class="text-slate-400">-</span>')}
-                ${item('Gói', planBadge(acc))}
+                ${item('Usercode &amp; gói', `<span class="flex flex-wrap gap-1">${membershipsSummaryHtml(acc)}</span>`)}
                 ${item('Ngày tạo', acc.createdAt)}
                 ${item('Đăng nhập gần nhất', lastLogin)}`;
             const pwEl = document.getElementById('edit-current-password');
@@ -1798,8 +1897,7 @@
             const role = document.getElementById('edit-role').value;
             const status = document.getElementById('edit-status').value;
             const newPassword = document.getElementById('edit-password').value;
-            const usercode = readUsercode('edit-usercode');
-            if (usercode === null) return;
+            if (!validateMemberships(editMemberships)) return;
             if (currentAdmin && acc.id === currentAdmin.id && (role !== 'Admin' || status === 'locked')) {
                 showToast('Không thể tự gỡ quyền Admin hoặc tự khóa tài khoản đang đăng nhập.', 'warning');
                 return;
@@ -1810,11 +1908,6 @@
                 email: document.getElementById('edit-email').value.trim(),
                 role,
                 isadmin: role === 'Admin',
-                usercode,
-                plan: document.getElementById('edit-plan').value,
-                planStartAt: document.getElementById('edit-plan-start').value,
-                planExpiresAt: document.getElementById('edit-plan-expires').value,
-                premiumFeatures: readFeatureChecks('edit'),
                 department: document.getElementById('edit-department').value,
                 status,
                 redirectUrl: document.getElementById('edit-redirect').value.trim(),
@@ -1828,6 +1921,7 @@
                     updates.passwordHash = await hashPasswordSHA256(newPassword, acc.id);
                     updates.password = newPassword;
                 }
+                Object.assign(updates, await membershipUpdate(editMemberships));
                 await updateDoc(doc(db, 'users', acc.id), { ...updates, updatedAt: serverTimestamp() });
                 await addAuditLog(`Cập nhật thông tin tài khoản ${acc.username}${newPassword ? ' (đặt lại mật khẩu)' : ''}`, 'Thành công');
                 closeEditModal();
