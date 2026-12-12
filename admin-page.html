@@ -87,7 +87,10 @@
                         <i class="fa-solid fa-crown w-5 text-center"></i>
                         <span>Gói &amp; thời hạn</span>
                     </div>
+                    <span class="flex items-center gap-1">
+                    <span id="sidebar-renewal-count" title="Yêu cầu gia hạn đang chờ duyệt" class="hidden px-2 py-0.5 text-xs font-semibold rounded-full bg-indigo-600 text-white">0</span>
                     <span id="sidebar-expired-count" class="hidden px-2 py-0.5 text-xs font-semibold rounded-full bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300">0</span>
+                    </span>
                 </button>
 
                 <div class="px-3 mt-6 mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Hệ thống & Đề xuất</div>
@@ -542,6 +545,15 @@
                     <div>
                         <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Gói &amp; thời hạn</h1>
                         <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Bấm để chỉnh trực tiếp. Mọi thay đổi được lưu ngay lên Firestore.</p>
+                    </div>
+
+                    <!-- Yêu cầu gia hạn do user gửi từ trang cài đặt tài khoản -->
+                    <div id="renewal-panel" class="hidden bg-white dark:bg-slate-800 rounded-2xl border border-indigo-200 dark:border-indigo-500/30 shadow-sm">
+                        <div class="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-700">
+                            <h2 class="font-semibold text-slate-900 dark:text-white"><i class="fa-solid fa-bell text-indigo-500 mr-2"></i>Yêu cầu gia hạn chờ duyệt <span id="renewal-count" class="ml-1 px-2 py-0.5 text-xs rounded-full bg-indigo-600 text-white">0</span></h2>
+                            <button type="button" onclick="loadRenewals()" class="text-xs text-indigo-600 hover:underline"><i class="fa-solid fa-rotate mr-1"></i>Tải lại</button>
+                        </div>
+                        <div id="renewal-list" class="divide-y divide-slate-100 dark:divide-slate-700"></div>
                     </div>
 
                     <!-- Thẻ tổng quan, bấm để lọc -->
@@ -1591,6 +1603,83 @@
             showToast(`Đã tự khóa ${targets.length} tài khoản hết hạn gói Free.`, 'warning');
         }
 
+        // ===== Yêu cầu gia hạn (collection renewalRequests) =====
+        // { username, displayName, usercode, type: 'premium'|'free', months, note, status: 'pending'|'approved'|'rejected',
+        //   createdAt, handledBy, handledAt, adminNote }
+        let renewals = [];
+        async function loadRenewals() {
+            try {
+                const { db, collection, getDocs, query, where } = await fsReady;
+                const snap = await getDocs(query(collection(db, 'renewalRequests'), where('status', '==', 'pending')));
+                renewals = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                    .sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
+            } catch (err) {
+                console.error('Không đọc được yêu cầu gia hạn', err);
+                renewals = [];
+            }
+            renderRenewals();
+        }
+        function renderRenewals() {
+            const n = renewals.length;
+            document.getElementById('renewal-panel').classList.toggle('hidden', n === 0);
+            document.getElementById('renewal-count').textContent = n;
+            const badge = document.getElementById('sidebar-renewal-count');
+            badge.textContent = n;
+            badge.classList.toggle('hidden', n === 0);
+            document.getElementById('renewal-list').innerHTML = renewals.map(r => {
+                const acc = accounts.find(a => a.id === r.username);
+                const m = acc && acc.memberships.find(x => x.code === r.usercode);
+                const cur = !m ? '<span class="text-rose-600">User không còn usercode này</span>'
+                    : `Hiện tại: ${m.plan === 'premium' ? 'Premium ' + (m.planExpiresAt ? 'đến ' + fmtDay(m.planExpiresAt) : 'không giới hạn') : 'Free'} · Free ${m.freeExpiresAt ? 'đến ' + fmtDay(m.freeExpiresAt) : 'không giới hạn'}`;
+                const when = r.createdAt?.seconds ? formatDateTime(new Date(r.createdAt.seconds * 1000)) : '';
+                return `
+                <div class="flex flex-col lg:flex-row lg:items-center gap-3 px-4 py-3">
+                    <div class="flex-1 min-w-0">
+                        <div class="text-sm"><b class="text-slate-900 dark:text-white">${escapeHtml(acc ? acc.fullName : r.displayName || r.username)}</b>
+                            <span class="text-slate-500">@${escapeHtml(r.username)}</span> ·
+                            <span class="font-mono text-xs px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700">${escapeHtml(r.usercode)}</span>
+                            xin gia hạn <b class="${r.type === 'premium' ? 'text-amber-600' : 'text-emerald-600'}">${r.type === 'premium' ? '★ Premium' : 'Free'} ${Number(r.months) || 0} tháng</b></div>
+                        <div class="text-xs text-slate-500 mt-0.5">${cur}${when ? ' · Gửi lúc ' + when : ''}</div>
+                        ${r.note ? `<div class="text-xs text-slate-600 dark:text-slate-300 mt-1 italic">"${escapeHtml(r.note)}"</div>` : ''}
+                    </div>
+                    <div class="flex gap-2 shrink-0">
+                        <button type="button" onclick="handleRenewal('${r.id}', true)" ${m ? '' : 'disabled'} class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-semibold"><i class="fa-solid fa-check mr-1"></i>Duyệt</button>
+                        <button type="button" onclick="handleRenewal('${r.id}', false)" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold">Từ chối</button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+        async function handleRenewal(id, approve) {
+            const r = renewals.find(x => x.id === id);
+            if (!r) return;
+            const months = Math.max(1, Math.min(60, Number(r.months) || 1));
+            let adminNote = '';
+            if (!approve) {
+                const v = prompt(`Từ chối yêu cầu của ${r.username} (${r.usercode}). Lý do gửi cho user (có thể bỏ trống):`, '');
+                if (v === null) return;
+                adminNote = v.trim();
+            } else if (!confirm(`Duyệt: gia hạn ${r.type === 'premium' ? 'Premium' : 'Free'} ${months} tháng cho ${r.username} / ${r.usercode}?`)) {
+                return;
+            }
+            try {
+                if (approve) {
+                    await changeMembership(r.username, r.usercode,
+                        m => r.type === 'premium' ? extendMembership(m, months) : extendFree(m, months), true);
+                }
+                const { db, doc, updateDoc, serverTimestamp } = await fsReady;
+                await updateDoc(doc(db, 'renewalRequests', id), {
+                    status: approve ? 'approved' : 'rejected', adminNote,
+                    handledBy: currentAdmin.id, handledAt: serverTimestamp()
+                });
+                await addAuditLog(`${approve ? 'Duyệt' : 'Từ chối'} yêu cầu gia hạn ${r.type === 'premium' ? 'Premium' : 'Free'} ${months} tháng: ${r.username} / ${r.usercode}`, 'Thành công');
+                showToast(approve ? 'Đã duyệt và gia hạn.' : 'Đã từ chối yêu cầu.', 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Lỗi: ' + (err.message || err), 'error');
+            }
+            await loadRenewals();
+        }
+
         async function loadAccounts() {
             const { db, collection, getDocs } = await fsReady;
             const snap = await getDocs(collection(db, 'users'));
@@ -1602,6 +1691,7 @@
             updateDashboardStats();
             renderAccountsTable();
             renderPlansTab();
+            await loadRenewals();
         }
 
         function readUsercode(inputId) {

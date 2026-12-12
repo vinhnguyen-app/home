@@ -48,6 +48,7 @@
 
   <script type="module">
     import { getSession, setSession, logout, isAdmin, getMemberships, planInfo, loadUser, fetchPageTitle, pageUrl, siteUrl } from './pages/membership.js';
+    import { initAccountPanel } from './pages/account.js';
 
     document.querySelectorAll('[data-logout]').forEach(b => b.addEventListener('click', logout));
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -66,6 +67,7 @@
         document.querySelectorAll('[data-user-name]').forEach(el => { el.textContent = name; });
         document.querySelectorAll('[data-user-username]').forEach(el => { el.textContent = '@' + u.username; });
         setSession({ usercodes: memberships.map(m => m.code) });
+        initAccountPanel(u);
 
         const titles = await Promise.all(memberships.map(m => fetchPageTitle(m.code)));
         const box = document.getElementById('sites');

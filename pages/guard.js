@@ -9,10 +9,12 @@
 //   Trang có thể kiểm tra bằng window.userAccess.can('mã').
 // - Nếu user có nhiều usercode, thanh trên cùng có ô chuyển qua lại giữa các web.
 // - Điền thông tin người dùng vào các phần tử có thuộc tính data-user-*.
+// - Bấm vào tên user trên header (hoặc phần tử data-account-settings) để mở cài đặt tài khoản (account.js).
 import {
   getSession, setSession, logout, isAdmin, getMemberships, planInfo, fmtDay,
   loadUser, loadFeatureCatalog, fetchPageTitle, pageUrl, siteUrl
 } from './membership.js';
+import { initAccountPanel } from './account.js';
 
 const PAGE_USERCODE = (document.body.dataset.usercode ||
   decodeURIComponent(window.location.pathname.split('/').pop() || '').replace(/\.html?$/i, '')).trim().toLowerCase();
@@ -141,6 +143,7 @@ if (!session || !session.username) {
       const catalog = await loadFeatureCatalog();
       window.userAccess = buildAccess(membership, catalog, admin);
       applyFeatureLocks(window.userAccess);
+      initAccountPanel(u, { currentCode: PAGE_USERCODE });   // bấm vào tên user để mở cài đặt tài khoản
       document.dispatchEvent(new CustomEvent('user-access-ready', { detail: window.userAccess }));
       document.body.classList.add('ready');
       injectSwitcher(memberships);
