@@ -174,11 +174,14 @@
 
                     <!-- Admin Profile -->
                     <div class="flex items-center gap-3 pl-1">
-                        <img src="https://ui-avatars.com/api/?name=Quoc+Anh&background=4f46e5&color=fff&bold=true" onerror="this.src='https://placehold.co/40x40/4f46e5/ffffff?text=AD'" alt="Admin Avatar" class="w-9 h-9 rounded-xl object-cover shadow-sm">
+                        <img id="admin-avatar" src="https://ui-avatars.com/api/?name=Admin&background=4f46e5&color=fff&bold=true" onerror="this.src='https://placehold.co/40x40/4f46e5/ffffff?text=AD'" alt="Admin Avatar" class="w-9 h-9 rounded-xl object-cover shadow-sm">
                         <div class="hidden md:block text-left">
-                            <p class="text-sm font-semibold leading-none text-slate-800 dark:text-white">Nguyễn Quốc Anh</p>
-                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Super Admin</p>
+                            <p id="admin-name" class="text-sm font-semibold leading-none text-slate-800 dark:text-white">Đang tải...</p>
+                            <p id="admin-role" class="text-xs text-slate-500 dark:text-slate-400 mt-1">Admin</p>
                         </div>
+                        <button onclick="logoutAdmin()" title="Đăng xuất" class="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors">
+                            <i class="fa-solid fa-right-from-bracket"></i>
+                        </button>
                     </div>
                 </div>
             </header>
@@ -365,6 +368,18 @@
                                         <option value="Ban Giám Đốc">Ban Giám Đốc</option>
                                     </select>
                                 </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Usercode (công ty / tập thể)</label>
+                                    <input type="text" id="new-usercode" list="usercode-presets" placeholder="VD: congty-a" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-300 dark:border-slate-600 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm transition-all">
+                                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Đăng nhập xong sẽ vào trang <code>pages/&lt;usercode&gt;.html</code>.</p>
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Trang riêng (ghi đè usercode, tùy chọn)</label>
+                                    <input type="text" id="new-redirect" list="redirect-presets" placeholder="VD: pages/kinh-doanh.html hoặc https://..." class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-300 dark:border-slate-600 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm transition-all">
+                                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Thường để trống. Chỉ điền khi tài khoản này cần vào trang khác với công ty của mình.</p>
+                                </div>
                             </div>
 
                             <!-- Status & Options -->
@@ -408,17 +423,27 @@
                             <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Quản lý tài khoản</h1>
                             <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Danh sách toàn bộ người dùng, phân quyền và kiểm soát trạng thái truy cập.</p>
                         </div>
-                        <button onclick="switchTab('create-account')" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-xl shadow-sm transition-all flex items-center gap-2 self-start sm:self-auto">
-                            <i class="fa-solid fa-user-plus"></i>
-                            <span>Thêm mới</span>
-                        </button>
+                        <div class="flex flex-wrap gap-2 self-start sm:self-auto">
+                            <button id="vault-btn" onclick="toggleVault()" class="px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white text-sm font-medium rounded-xl shadow-sm transition-all flex items-center gap-2">
+                                <i id="vault-icon" class="fa-solid fa-key"></i>
+                                <span id="vault-label">Xem mật khẩu</span>
+                            </button>
+                            <button onclick="openEditModal(currentAdmin && currentAdmin.id, true)" class="px-4 py-2.5 bg-slate-700 hover:bg-slate-800 text-white text-sm font-medium rounded-xl shadow-sm transition-all flex items-center gap-2">
+                                <i class="fa-solid fa-user-lock"></i>
+                                <span>Đổi mật khẩu của tôi</span>
+                            </button>
+                            <button onclick="switchTab('create-account')" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-xl shadow-sm transition-all flex items-center gap-2">
+                                <i class="fa-solid fa-user-plus"></i>
+                                <span>Thêm mới</span>
+                            </button>
+                        </div>
                     </div>
 
                     <!-- Filters Bar -->
                     <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col md:flex-row gap-4">
                         <div class="relative flex-1">
                             <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                            <input type="text" id="filter-search" oninput="renderAccountsTable()" placeholder="Tìm kiếm theo họ tên, username hoặc email..." class="w-full pl-10 pr-4 py-2 text-sm bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl focus:border-indigo-500 outline-none">
+                            <input type="text" id="filter-search" oninput="renderAccountsTable()" placeholder="Tìm theo họ tên, username, email hoặc usercode..." class="w-full pl-10 pr-4 py-2 text-sm bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl focus:border-indigo-500 outline-none">
                         </div>
                         <div class="flex flex-wrap sm:flex-nowrap gap-3">
                             <select id="filter-role" onchange="renderAccountsTable()" class="px-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl outline-none">
@@ -569,7 +594,7 @@
                                         <th class="py-3.5 px-6">Thời gian</th>
                                         <th class="py-3.5 px-4">Người thực hiện</th>
                                         <th class="py-3.5 px-4">Hành động</th>
-                                        <th class="py-3.5 px-4">Địa chỉ IP</th>
+                                        <th class="py-3.5 px-4">Tài khoản</th>
                                         <th class="py-3.5 px-6">Kết quả</th>
                                     </tr>
                                 </thead>
@@ -706,6 +731,22 @@
                     </div>
                 </div>
                 <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Email</label>
+                    <input type="email" id="edit-email" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none focus:border-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Usercode (công ty / tập thể)</label>
+                    <input type="text" id="edit-usercode" list="usercode-presets" placeholder="VD: congty-a" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none focus:border-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Trang riêng (ghi đè usercode, tùy chọn)</label>
+                    <input type="text" id="edit-redirect" list="redirect-presets" placeholder="Để trống để dùng trang mặc định" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none focus:border-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Đặt lại mật khẩu (tùy chọn)</label>
+                    <input type="password" id="edit-password" minlength="6" placeholder="Để trống nếu không đổi" autocomplete="new-password" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none focus:border-indigo-500">
+                </div>
+                <div>
                     <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Ghi chú</label>
                     <textarea id="edit-notes" rows="2" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none"></textarea>
                 </div>
@@ -734,24 +775,110 @@
         </div>
     </div>
 
+    <!-- Gợi ý trang đích sau đăng nhập -->
+    <datalist id="redirect-presets">
+        <option value="admin-page.html">Trang quản trị</option>
+    </datalist>
+    <!-- Danh sách usercode đang có, điền tự động từ Firestore -->
+    <datalist id="usercode-presets"></datalist>
+
     <!-- JAVASCRIPT LOGIC -->
     <script>
-        // --- 1. DỮ LIỆU MẪU BAN ĐẦU ---
-        let accounts = [
-            { id: 1, fullName: 'Nguyễn Quốc Anh', username: 'quocanh.admin', email: 'quocanh@adminpro.vn', role: 'Admin', department: 'Ban Giám Đốc', status: 'active', createdAt: '10/01/2026', notes: 'Quản trị viên cấp cao' },
-            { id: 2, fullName: 'Lê Thị Thu Hà', username: 'ha.le', email: 'thuha@adminpro.vn', role: 'Moderator', department: 'Marketing', status: 'active', createdAt: '14/02/2026', notes: 'Kiểm duyệt cộng đồng' },
-            { id: 3, fullName: 'Trần Minh Tuấn', username: 'tuan.tran', email: 'minhtuan@adminpro.vn', role: 'Editor', department: 'Marketing', status: 'active', createdAt: '22/03/2026', notes: 'Biên tập tin tức' },
-            { id: 4, fullName: 'Phạm Hoàng Nam', username: 'nam.pham', email: 'hoangnam@adminpro.vn', role: 'User', department: 'Kinh doanh', status: 'locked', createdAt: '05/04/2026', notes: 'Tạm khóa do nghỉ phép dài hạn' },
-            { id: 5, fullName: 'Đỗ Ngọc Lan', username: 'lan.do', email: 'ngoclan@adminpro.vn', role: 'User', department: 'Nhân sự', status: 'active', createdAt: '18/05/2026', notes: '' },
-            { id: 6, fullName: 'Vũ Đức Thắng', username: 'thang.vu', email: 'ducthang@adminpro.vn', role: 'Editor', department: 'Kỹ thuật & IT', status: 'active', createdAt: '01/06/2026', notes: 'Quản lý tài liệu kỹ thuật' }
-        ];
+        // --- 1. KẾT NỐI FIRESTORE ---
+        // Collection "users": mỗi document có id = username (chữ thường), các trường:
+        //   username, displayName, email, passwordHash (SHA-256, salt = username, dùng để đăng nhập),
+        //   password (mật khẩu dạng chữ thường để admin xem lại),
+        //   role ('Admin' | 'Moderator' | 'Editor' | 'User'), isadmin (bool),
+        //   usercode (mã công ty / tập thể -> trang pages/<usercode>.html),
+        //   department, status ('active' | 'locked'), redirectUrl (trang đích sau đăng nhập),
+        //   notes, createdAt, updatedAt, lastLoginAt, createdBy
+        // Collection "auditLogs": { action, actor, actorUsername, status, createdAt }
+        const FIREBASE_CONFIG = {
+            apiKey: "AIzaSyBbcGleQ0z1thJ8Ya0nlr-F2zOeW8IWAuo",
+            authDomain: "doanvinh-ap.firebaseapp.com",
+            projectId: "doanvinh-ap",
+            storageBucket: "doanvinh-ap.firebasestorage.app",
+            messagingSenderId: "278293855243",
+            appId: "1:278293855243:web:0cfad5d9a197ee5ca1db0e",
+            measurementId: "G-NWQF9PHF3B"
+        };
+        const FIREBASE_VERSION = '11.0.2';
 
-        let auditLogs = [
-            { time: '11:20 - Hôm nay', actor: 'Nguyễn Quốc Anh', action: 'Cập nhật ma trận phân quyền', ip: '14.232.118.45', status: 'Thành công' },
-            { time: '09:45 - Hôm nay', actor: 'Lê Thị Thu Hà', action: 'Khóa tài khoản nam.pham', ip: '113.161.72.10', status: 'Thành công' },
-            { time: 'Hôm qua, 17:30', actor: 'Hệ thống', action: 'Sao lưu cơ sở dữ liệu định kỳ', ip: '127.0.0.1', status: 'Thành công' },
-            { time: 'Hôm qua, 14:12', actor: 'Unknown', action: 'Đăng nhập thất bại (quocanh.admin)', ip: '45.112.89.201', status: 'Bị chặn' }
-        ];
+        const fsReady = (async () => {
+            const appMod = await import(`https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/firebase-app.js`);
+            const fs = await import(`https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/firebase-firestore.js`);
+            const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(FIREBASE_CONFIG);
+            return { ...fs, db: fs.getFirestore(app) };
+        })();
+
+        async function hashPasswordSHA256(password, salt) {
+            const data = new TextEncoder().encode(`${salt}:${password}`);
+            const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+            return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        const ROLE_LABELS = { admin: 'Admin', moderator: 'Moderator', editor: 'Editor', user: 'User' };
+        function normalizeRole(r) {
+            return ROLE_LABELS[String(r || 'user').trim().toLowerCase()] || 'User';
+        }
+        function isTrue(v) {
+            return v === true || String(v).trim().toLowerCase() === 'true';
+        }
+        function formatDate(v) {
+            if (!v) return '-';
+            const d = typeof v.toDate === 'function' ? v.toDate() : new Date(v);
+            return isNaN(d) ? String(v) : d.toLocaleDateString('vi-VN');
+        }
+        function formatDateTime(v) {
+            if (!v) return 'Vừa xong';
+            const d = typeof v.toDate === 'function' ? v.toDate() : new Date(v);
+            return isNaN(d) ? String(v) : d.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
+        }
+        function escapeHtml(s) {
+            return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        // Chuyển document Firestore thành object dùng cho giao diện
+        function docToAccount(id, d) {
+            return {
+                id,
+                username: d.username || id,
+                fullName: d.displayName || d.username || id,
+                email: d.email || '',
+                role: isTrue(d.isadmin ?? d.isAdmin) ? 'Admin' : normalizeRole(d.role),
+                usercode: String(d.usercode || d.userCode || '').toLowerCase(),
+                department: d.department || '-',
+                status: d.status === 'locked' ? 'locked' : 'active',
+                redirectUrl: d.redirectUrl || '',
+                notes: d.notes || '',
+                createdAt: formatDate(d.createdAt),
+                lastLoginAt: d.lastLoginAt || null,
+                password: typeof d.password === 'string' ? d.password : ''
+            };
+        }
+
+        let accounts = [];
+        let auditLogs = [];
+        let currentAdmin = null;
+
+        // --- XEM MẬT KHẨU (theo yêu cầu: lưu dạng chữ thường ở trường "password") ---
+        // CẢNH BÁO: khi rules Firestore còn mở, ai có link web cũng đọc được trường này.
+        // Đăng nhập vẫn kiểm tra bằng passwordHash; trường password chỉ để admin xem lại.
+        let showPasswords = false;
+
+        function toggleVault() {
+            showPasswords = !showPasswords;
+            document.getElementById('vault-label').textContent = showPasswords ? 'Ẩn mật khẩu' : 'Xem mật khẩu';
+            document.getElementById('vault-icon').className = showPasswords ? 'fa-solid fa-eye-slash' : 'fa-solid fa-key';
+            renderAccountsTable();
+        }
+
+        async function copyPassword(id) {
+            const pw = (accounts.find(a => a.id === id) || {}).password;
+            if (!pw) return;
+            try { await navigator.clipboard.writeText(pw); showToast('Đã sao chép mật khẩu.', 'info'); }
+            catch { showToast('Không sao chép được, hãy chọn và copy thủ công.', 'warning'); }
+        }
 
         let pendingContents = [
             { id: 101, title: 'Hướng dẫn quy trình bảo mật nội bộ 2026', author: 'Trần Minh Tuấn', category: 'Tài liệu', time: '30 phút trước', type: 'pending' },
@@ -763,12 +890,83 @@
         let activityChartInstance = null;
 
         // --- 2. KHỞI TẠO KHI TẢI TRANG ---
-        document.addEventListener('DOMContentLoaded', () => {
+        function getSession() {
+            try { return JSON.parse(sessionStorage.getItem('aurora_session') || 'null'); } catch { return null; }
+        }
+
+        function logoutAdmin() {
+            sessionStorage.removeItem('aurora_session');
+            window.location.href = 'index.html';
+        }
+
+        // Chỉ cho vào trang khi đã đăng nhập bằng tài khoản có isadmin = true và đang hoạt động
+        async function verifyAdmin() {
+            const session = getSession();
+            if (!session || !session.username) {
+                window.location.replace('index.html');
+                return false;
+            }
+            const { db, doc, getDoc } = await fsReady;
+            const snap = await getDoc(doc(db, 'users', String(session.username).toLowerCase()));
+            const data = snap.exists() ? snap.data() : null;
+            if (!data || !isTrue(data.isadmin ?? data.isAdmin) || data.status === 'locked') {
+                sessionStorage.removeItem('aurora_session');
+                alert('Bạn không có quyền truy cập trang quản trị.');
+                window.location.replace('index.html');
+                return false;
+            }
+            currentAdmin = docToAccount(snap.id, data);
+            document.getElementById('admin-name').textContent = currentAdmin.fullName;
+            document.getElementById('admin-role').textContent = `@${currentAdmin.username}`;
+            document.getElementById('admin-avatar').src = `https://ui-avatars.com/api/?name=${encodeURIComponent(currentAdmin.fullName)}&background=4f46e5&color=fff&bold=true`;
+            return true;
+        }
+
+        async function loadAccounts() {
+            const { db, collection, getDocs } = await fsReady;
+            const snap = await getDocs(collection(db, 'users'));
+            accounts = snap.docs.map(d => docToAccount(d.id, d.data()))
+                .sort((a, b) => a.fullName.localeCompare(b.fullName, 'vi'));
+            const codes = [...new Set(accounts.map(a => a.usercode).filter(Boolean))].sort();
+            document.getElementById('usercode-presets').innerHTML = codes.map(c => `<option value="${escapeHtml(c)}"></option>`).join('');
             updateDashboardStats();
             renderAccountsTable();
+        }
+
+        function readUsercode(inputId) {
+            const v = document.getElementById(inputId).value.trim().toLowerCase();
+            if (v && !/^[a-z0-9_-]{1,50}$/.test(v)) {
+                showToast('Usercode chỉ gồm chữ, số, gạch dưới, gạch ngang (tối đa 50 ký tự).', 'error');
+                return null;
+            }
+            return v;
+        }
+
+        async function loadAuditLogs() {
+            const { db, collection, getDocs, query, orderBy, limit } = await fsReady;
+            try {
+                const snap = await getDocs(query(collection(db, 'auditLogs'), orderBy('createdAt', 'desc'), limit(50)));
+                auditLogs = snap.docs.map(d => {
+                    const x = d.data();
+                    return { time: formatDateTime(x.createdAt), actor: x.actor || '-', action: x.action || '', ip: x.actorUsername ? '@' + x.actorUsername : '-', status: x.status || 'Thành công' };
+                });
+            } catch (err) {
+                console.warn('Không đọc được auditLogs:', err);
+                auditLogs = [];
+            }
             renderAuditLogs();
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
             renderModerationList();
             initChart();
+            try {
+                if (!(await verifyAdmin())) return;
+                await Promise.all([loadAccounts(), loadAuditLogs()]);
+            } catch (err) {
+                console.error(err);
+                showToast('Không kết nối được Firestore: ' + (err.message || err), 'error');
+            }
         });
 
         // --- 3. ĐIỀU HƯỚNG TAB & SIDEBAR ---
@@ -849,44 +1047,66 @@
             showToast(`Đã tạo mật khẩu ngẫu nhiên: ${pass}`, 'info');
         }
 
-        function handleCreateAccount(e) {
+        async function handleCreateAccount(e) {
             e.preventDefault();
+            const form = e.target;
             const fullName = document.getElementById('new-fullname').value.trim();
-            const username = document.getElementById('new-username').value.trim();
+            const username = document.getElementById('new-username').value.trim().toLowerCase();
             const email = document.getElementById('new-email').value.trim();
+            const password = document.getElementById('new-password').value;
             const role = document.getElementById('new-role').value;
             const department = document.getElementById('new-department').value;
             const isActive = document.getElementById('new-status').checked;
+            const redirectUrl = document.getElementById('new-redirect').value.trim();
             const notes = document.getElementById('new-notes').value.trim();
+            const usercode = readUsercode('new-usercode');
+            if (usercode === null) return;
 
-            // Kiểm tra trùng username
-            if (accounts.some(acc => acc.username.toLowerCase() === username.toLowerCase())) {
-                showToast('Tên đăng nhập đã tồn tại trong hệ thống!', 'error');
+            if (!/^[a-z0-9._-]{3,40}$/.test(username)) {
+                showToast('Username chỉ gồm chữ thường, số, dấu chấm, gạch dưới, gạch ngang (3–40 ký tự).', 'error');
                 return;
             }
 
-            const today = new Date().toLocaleDateString('vi-VN');
-            const newAccount = {
-                id: Date.now(),
-                fullName,
-                username,
-                email,
-                role,
-                department,
-                status: isActive ? 'active' : 'locked',
-                createdAt: today,
-                notes
-            };
+            const submitBtn = form.querySelector('button[type="submit"]');
+            submitBtn.disabled = true;
+            try {
+                const { db, doc, getDoc, setDoc, serverTimestamp } = await fsReady;
+                const ref = doc(db, 'users', username);
+                if ((await getDoc(ref)).exists()) {
+                    showToast('Tên đăng nhập đã tồn tại trong hệ thống!', 'error');
+                    return;
+                }
+                await setDoc(ref, {
+                    username,
+                    displayName: fullName,
+                    email,
+                    passwordHash: await hashPasswordSHA256(password, username),
+                    password,
+                    role,
+                    isadmin: role === 'Admin',
+                    usercode,
+                    department,
+                    status: isActive ? 'active' : 'locked',
+                    redirectUrl,
+                    notes,
+                    createdAt: serverTimestamp(),
+                    updatedAt: serverTimestamp(),
+                    lastLoginAt: null,
+                    createdBy: currentAdmin ? currentAdmin.username : null
+                });
+                await addAuditLog(`Tạo tài khoản mới (${username}) - Vai trò: ${role}`, 'Thành công');
 
-            accounts.unshift(newAccount);
-            addAuditLog(`Tạo tài khoản mới (${username}) - Vai trò: ${role}`, 'Thành công');
-
-            // Reset form & cập nhật UI
-            e.target.reset();
-            updateDashboardStats();
-            renderAccountsTable();
-            showToast(`Đã tạo thành công tài khoản cho ${fullName}!`, 'success');
-            switchTab('manage-accounts');
+                form.reset();
+                await loadAccounts();
+                renderAccountsTable();
+                showToast(`Đã tạo thành công tài khoản cho ${fullName}!`, 'success');
+                switchTab('manage-accounts');
+            } catch (err) {
+                console.error(err);
+                showToast('Lỗi khi lưu lên Firestore: ' + (err.message || err), 'error');
+            } finally {
+                submitBtn.disabled = false;
+            }
         }
 
         // --- 6. QUẢN LÝ TÀI KHOẢN (RENDER, FILTER, LOCK, EDIT, DELETE) ---
@@ -908,7 +1128,8 @@
             const filtered = accounts.filter(acc => {
                 const matchSearch = acc.fullName.toLowerCase().includes(search) ||
                                     acc.username.toLowerCase().includes(search) ||
-                                    acc.email.toLowerCase().includes(search);
+                                    acc.email.toLowerCase().includes(search) ||
+                                    acc.usercode.includes(search);
                 const matchRole = roleFilter === 'ALL' || acc.role === roleFilter;
                 const matchStatus = statusFilter === 'ALL' || acc.status === statusFilter;
                 return matchSearch && matchRole && matchStatus;
@@ -930,13 +1151,18 @@
                         <div class="flex items-center gap-3">
                             <img src="https://ui-avatars.com/api/?name=${encodeURIComponent(acc.fullName)}&background=random&color=fff" class="w-9 h-9 rounded-xl object-cover">
                             <div>
-                                <p class="font-semibold text-slate-900 dark:text-white">${acc.fullName}</p>
-                                <p class="text-xs text-slate-500">@${acc.username} • ${acc.email}</p>
+                                <p class="font-semibold text-slate-900 dark:text-white">${escapeHtml(acc.fullName)}</p>
+                                <p class="text-xs text-slate-500">@${escapeHtml(acc.username)}${acc.email ? ' • ' + escapeHtml(acc.email) : ''}</p>
+                                ${showPasswords ? (acc.password
+                                    ? `<p class="text-[11px] text-amber-600 mt-0.5 font-mono"><i class="fa-solid fa-key mr-1"></i>${escapeHtml(acc.password)} <button onclick="copyPassword('${acc.id}')" title="Sao chép" class="ml-1 text-slate-400 hover:text-indigo-600"><i class="fa-regular fa-copy"></i></button></p>`
+                                    : `<p class="text-[11px] text-slate-400 mt-0.5"><i class="fa-solid fa-key mr-1"></i>Chưa lưu được (đặt lại mật khẩu để xem)</p>`) : ''}
+                                ${acc.usercode ? `<p class="text-[11px] text-emerald-600 mt-0.5"><i class="fa-solid fa-building mr-1"></i>${escapeHtml(acc.usercode)}</p>` : ''}
+                                ${acc.redirectUrl ? `<p class="text-[11px] text-indigo-500 mt-0.5"><i class="fa-solid fa-arrow-right-to-bracket mr-1"></i>${escapeHtml(acc.redirectUrl)}</p>` : ''}
                             </div>
                         </div>
                     </td>
                     <td class="py-3.5 px-4">${getRoleBadge(acc.role)}</td>
-                    <td class="py-3.5 px-4 text-slate-600 dark:text-slate-300">${acc.department}</td>
+                    <td class="py-3.5 px-4 text-slate-600 dark:text-slate-300">${escapeHtml(acc.department)}</td>
                     <td class="py-3.5 px-4">
                         ${acc.status === 'active'
                             ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Hoạt động</span>`
@@ -946,13 +1172,13 @@
                     <td class="py-3.5 px-4 text-xs text-slate-500">${acc.createdAt}</td>
                     <td class="py-3.5 px-6 text-right">
                         <div class="flex items-center justify-end gap-1.5">
-                            <button onclick="openEditModal(${acc.id})" title="Chỉnh sửa" class="p-2 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 transition-colors">
+                            <button onclick="openEditModal('${acc.id}')" title="Chỉnh sửa" class="p-2 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 transition-colors">
                                 <i class="fa-solid fa-pen-to-square"></i>
                             </button>
-                            <button onclick="toggleAccountLock(${acc.id})" title="${acc.status === 'active' ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}" class="p-2 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-500/10 transition-colors">
+                            <button onclick="toggleAccountLock('${acc.id}')" title="${acc.status === 'active' ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}" class="p-2 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-500/10 transition-colors">
                                 <i class="fa-solid ${acc.status === 'active' ? 'fa-lock' : 'fa-lock-open'}"></i>
                             </button>
-                            <button onclick="openDeleteModal(${acc.id})" title="Xóa tài khoản" class="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors">
+                            <button onclick="openDeleteModal('${acc.id}')" title="Xóa tài khoản" class="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors">
                                 <i class="fa-solid fa-trash-can"></i>
                             </button>
                         </div>
@@ -961,19 +1187,31 @@
             `).join('');
         }
 
-        function toggleAccountLock(id) {
+        async function toggleAccountLock(id) {
             const acc = accounts.find(a => a.id === id);
             if (!acc) return;
-            acc.status = acc.status === 'active' ? 'locked' : 'active';
-            const actionText = acc.status === 'locked' ? 'Khóa' : 'Mở khóa';
-            addAuditLog(`${actionText} tài khoản ${acc.username}`, 'Thành công');
-            updateDashboardStats();
-            renderAccountsTable();
-            showToast(`Đã ${actionText.toLowerCase()} tài khoản ${acc.fullName}`, acc.status === 'locked' ? 'warning' : 'success');
+            if (currentAdmin && acc.id === currentAdmin.id) {
+                showToast('Không thể tự khóa tài khoản đang đăng nhập.', 'warning');
+                return;
+            }
+            const newStatus = acc.status === 'active' ? 'locked' : 'active';
+            const actionText = newStatus === 'locked' ? 'Khóa' : 'Mở khóa';
+            try {
+                const { db, doc, updateDoc, serverTimestamp } = await fsReady;
+                await updateDoc(doc(db, 'users', acc.id), { status: newStatus, updatedAt: serverTimestamp() });
+                acc.status = newStatus;
+                await addAuditLog(`${actionText} tài khoản ${acc.username}`, 'Thành công');
+                updateDashboardStats();
+                renderAccountsTable();
+                showToast(`Đã ${actionText.toLowerCase()} tài khoản ${acc.fullName}`, newStatus === 'locked' ? 'warning' : 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Lỗi khi cập nhật Firestore: ' + (err.message || err), 'error');
+            }
         }
 
         // Edit Modal Logic
-        function openEditModal(id) {
+        function openEditModal(id, focusPassword = false) {
             const acc = accounts.find(a => a.id === id);
             if (!acc) return;
             document.getElementById('edit-id').value = acc.id;
@@ -983,10 +1221,15 @@
             document.getElementById('edit-department').value = acc.department;
             document.getElementById('edit-status').value = acc.status;
             document.getElementById('edit-notes').value = acc.notes || '';
+            document.getElementById('edit-email').value = acc.email || '';
+            document.getElementById('edit-redirect').value = acc.redirectUrl || '';
+            document.getElementById('edit-usercode').value = acc.usercode || '';
+            document.getElementById('edit-password').value = '';
 
             const modal = document.getElementById('edit-modal');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
+            if (focusPassword) setTimeout(() => document.getElementById('edit-password').focus(), 50);
         }
 
         function closeEditModal() {
@@ -995,23 +1238,50 @@
             modal.classList.remove('flex');
         }
 
-        function handleSaveEdit(e) {
+        async function handleSaveEdit(e) {
             e.preventDefault();
-            const id = Number(document.getElementById('edit-id').value);
+            const id = document.getElementById('edit-id').value;
             const acc = accounts.find(a => a.id === id);
             if (!acc) return;
 
-            acc.fullName = document.getElementById('edit-fullname').value.trim();
-            acc.role = document.getElementById('edit-role').value;
-            acc.department = document.getElementById('edit-department').value;
-            acc.status = document.getElementById('edit-status').value;
-            acc.notes = document.getElementById('edit-notes').value.trim();
+            const role = document.getElementById('edit-role').value;
+            const status = document.getElementById('edit-status').value;
+            const newPassword = document.getElementById('edit-password').value;
+            const usercode = readUsercode('edit-usercode');
+            if (usercode === null) return;
+            if (currentAdmin && acc.id === currentAdmin.id && (role !== 'Admin' || status === 'locked')) {
+                showToast('Không thể tự gỡ quyền Admin hoặc tự khóa tài khoản đang đăng nhập.', 'warning');
+                return;
+            }
 
-            addAuditLog(`Cập nhật thông tin tài khoản ${acc.username}`, 'Thành công');
-            closeEditModal();
-            updateDashboardStats();
-            renderAccountsTable();
-            showToast('Đã cập nhật thông tin tài khoản!', 'success');
+            const updates = {
+                displayName: document.getElementById('edit-fullname').value.trim(),
+                email: document.getElementById('edit-email').value.trim(),
+                role,
+                isadmin: role === 'Admin',
+                usercode,
+                department: document.getElementById('edit-department').value,
+                status,
+                redirectUrl: document.getElementById('edit-redirect').value.trim(),
+                notes: document.getElementById('edit-notes').value.trim()
+            };
+
+            try {
+                const { db, doc, updateDoc, serverTimestamp } = await fsReady;
+                if (newPassword) {
+                    if (newPassword.length < 6) { showToast('Mật khẩu mới cần tối thiểu 6 ký tự.', 'error'); return; }
+                    updates.passwordHash = await hashPasswordSHA256(newPassword, acc.id);
+                    updates.password = newPassword;
+                }
+                await updateDoc(doc(db, 'users', acc.id), { ...updates, updatedAt: serverTimestamp() });
+                await addAuditLog(`Cập nhật thông tin tài khoản ${acc.username}${newPassword ? ' (đặt lại mật khẩu)' : ''}`, 'Thành công');
+                closeEditModal();
+                await loadAccounts();
+                showToast(newPassword ? 'Đã cập nhật và đổi mật khẩu!' : 'Đã cập nhật thông tin tài khoản!', 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Lỗi khi cập nhật Firestore: ' + (err.message || err), 'error');
+            }
         }
 
         // Delete Modal Logic
@@ -1032,17 +1302,25 @@
             modal.classList.remove('flex');
         }
 
-        function confirmDeleteAccount() {
+        async function confirmDeleteAccount() {
             if (!deleteTargetId) return;
             const acc = accounts.find(a => a.id === deleteTargetId);
-            accounts = accounts.filter(a => a.id !== deleteTargetId);
-            if (acc) {
-                addAuditLog(`Xóa vĩnh viễn tài khoản ${acc.username}`, 'Thành công');
+            if (!acc) return closeDeleteModal();
+            if (currentAdmin && acc.id === currentAdmin.id) {
+                showToast('Không thể tự xóa tài khoản đang đăng nhập.', 'warning');
+                return closeDeleteModal();
             }
-            closeDeleteModal();
-            updateDashboardStats();
-            renderAccountsTable();
-            showToast('Đã xóa tài khoản khỏi hệ thống.', 'error');
+            try {
+                const { db, doc, deleteDoc } = await fsReady;
+                await deleteDoc(doc(db, 'users', acc.id));
+                await addAuditLog(`Xóa vĩnh viễn tài khoản ${acc.username}`, 'Thành công');
+                closeDeleteModal();
+                await loadAccounts();
+                showToast('Đã xóa tài khoản khỏi hệ thống.', 'error');
+            } catch (err) {
+                console.error(err);
+                showToast('Lỗi khi xóa trên Firestore: ' + (err.message || err), 'error');
+            }
         }
 
         function handleGlobalSearch(e) {
@@ -1066,15 +1344,18 @@
             document.getElementById('sidebar-user-count').textContent = total;
         }
 
-        function addAuditLog(action, status) {
-            auditLogs.unshift({
-                time: 'Vừa xong',
-                actor: 'Nguyễn Quốc Anh',
-                action,
-                ip: '14.232.118.45',
-                status
-            });
+        // Ghi nhật ký vào collection "auditLogs" trên Firestore
+        async function addAuditLog(action, status) {
+            const actor = currentAdmin ? currentAdmin.fullName : 'Hệ thống';
+            const actorUsername = currentAdmin ? currentAdmin.username : null;
+            auditLogs.unshift({ time: 'Vừa xong', actor, action, ip: actorUsername ? '@' + actorUsername : '-', status });
             renderAuditLogs();
+            try {
+                const { db, collection, addDoc, serverTimestamp } = await fsReady;
+                await addDoc(collection(db, 'auditLogs'), { action, actor, actorUsername, status, createdAt: serverTimestamp() });
+            } catch (err) {
+                console.warn('Không ghi được auditLogs:', err);
+            }
         }
 
         function renderAuditLogs() {

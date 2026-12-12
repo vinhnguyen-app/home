@@ -1376,10 +1376,20 @@
         const newUserData = {
           username: userId,
           displayName: fullName.trim() || username.trim(),
+          email: '',
           passwordHash: passwordHash,
-          role: 'user',
+          password: password,
+          role: 'User',
+          isadmin: false,
+          usercode: '',
+          department: '',
+          status: 'active',
+          redirectUrl: '',
+          notes: '',
           createdAt: serverTimestamp(),
-          lastLoginAt: serverTimestamp()
+          updatedAt: serverTimestamp(),
+          lastLoginAt: serverTimestamp(),
+          createdBy: 'self-register'
         };
 
         await setDoc(userRef, newUserData);
@@ -1419,6 +1429,9 @@
         const userData = snap.data();
         if (userData.passwordHash !== passwordHash) {
           throw new Error('Mật khẩu không chính xác!');
+        }
+        if (userData.status === 'locked') {
+          throw new Error('Tài khoản đã bị khóa. Vui lòng liên hệ Admin!');
         }
 
         await updateDoc(userRef, {
@@ -1787,12 +1800,59 @@
       return v === true || String(v).trim().toLowerCase() === 'true';
     }
 
-    function routeAfterLogin(u) {
-      if (isAdminUser(u)) {
-        try {
-          sessionStorage.setItem('aurora_session', JSON.stringify({ username: String(u.username).toLowerCase() }));
-        } catch (e) {}
-        window.location.href = 'admin-page.html';
+    // Chỉ chấp nhận đường dẫn tương đối trong site hoặc http(s) để tránh "javascript:" URL
+    function safeRedirectUrl(url) {
+      const v = String(url || '').trim();
+      if (!v) return '';
+      try {
+        const target = new URL(v, window.location.href);
+        return (target.protocol === 'https:' || target.protocol === 'http:') ? target.href : '';
+      } catch (e) {
+        return '';
+      }
+    }
+
+    // Mỗi usercode (1 công ty / tập thể) có 1 file HTML riêng: pages/<usercode>.html
+    const USERCODE_PAGE_DIR = 'pages/';
+    function normalizeUsercode(code) {
+      const v = String(code || '').trim().toLowerCase();
+      return /^[a-z0-9_-]{1,50}$/.test(v) ? v : '';
+    }
+    async function pageExists(url) {
+      try {
+        const res = await fetch(url, { method: 'HEAD', cache: 'no-store' });
+        return res.ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    // Thứ tự điều hướng sau khi đăng nhập:
+    // 1. redirectUrl riêng của tài khoản (nếu admin có đặt)
+    // 2. Admin -> admin-page.html
+    // 3. usercode -> pages/<usercode>.html
+    // 4. Không có trang -> dashboard mặc định
+    async function routeAfterLogin(u) {
+      const username = String(u.username).toLowerCase();
+      const usercode = normalizeUsercode(u.usercode || u.userCode);
+      try {
+        sessionStorage.setItem('aurora_session', JSON.stringify({
+          username,
+          usercode,
+          displayName: u.displayName || username,
+          role: u.role || 'User',
+          loginAt: Date.now()
+        }));
+      } catch (e) {}
+
+      let target = safeRedirectUrl(u.redirectUrl) || (isAdminUser(u) ? 'admin-page.html' : '');
+      if (!target && usercode) {
+        const page = USERCODE_PAGE_DIR + usercode + '.html';
+        if (await pageExists(page)) target = page;
+        else console.warn(`Chưa có trang cho usercode "${usercode}" (${page})`);
+      }
+      if (target) {
+        window.location.href = target;
       } else {
         showUserDashboard(u);
       }
@@ -1913,6 +1973,7 @@
     });
 
     resetBtn.addEventListener('click', () => {
+      try { sessionStorage.removeItem('aurora_session'); } catch (e) {}
       userDashboard.classList.remove('active');
       delete document.body.dataset.usercode;
       successScreen.classList.remove('active');

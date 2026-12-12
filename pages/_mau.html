@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tên công ty</title>
+  <!--
+    FILE MẪU: sao chép file này thành pages/<usercode>.html rồi sửa nội dung.
+    - Đặt tên file đúng bằng usercode: pages/<usercode>.html (chữ thường, ví dụ pages/congty-c.html).
+    - Chỉ tài khoản có usercode trùng tên file (và Admin) mới vào được trang này.
+    - Giữ lại dòng <script type="module" src="guard.js"> ở cuối trang để kiểm tra đăng nhập.
+    - Các phần tử data-user-name, data-user-username, data-user-role, data-user-usercode,
+      data-user-department sẽ tự điền thông tin người đang đăng nhập. Nút data-logout để đăng xuất.
+  -->
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "Segoe UI", Inter, system-ui, sans-serif; min-height: 100vh; background: linear-gradient(135deg,#eef2ff,#f8fafc); color: #0f172a; opacity: 0; transition: opacity .3s; }
+    body.ready { opacity: 1; }
+    header { display: flex; align-items: center; justify-content: space-between; padding: 18px 28px; background: rgba(255,255,255,.85); backdrop-filter: blur(8px); border-bottom: 1px solid #e2e8f0; }
+    .brand { font-weight: 800; font-size: 18px; color: #4f46e5; }
+    .who { display: flex; align-items: center; gap: 14px; font-size: 14px; }
+    .who small { color: #64748b; display: block; }
+    button { border: 0; border-radius: 10px; padding: 9px 16px; background: #4f46e5; color: #fff; font-weight: 600; cursor: pointer; }
+    main { max-width: 980px; margin: 40px auto; padding: 0 24px; }
+    h1 { font-size: 30px; margin-bottom: 6px; }
+    .sub { color: #475569; margin-bottom: 28px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; }
+    .card { background: #fff; border-radius: 16px; padding: 22px; box-shadow: 0 6px 24px rgba(15,23,42,.06); border-top: 4px solid #4f46e5; }
+    .card span { color: #64748b; font-size: 13px; }
+    .card strong { display: block; font-size: 26px; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">Tên công ty</div>
+    <div class="who">
+      <div><b data-user-name>...</b><small data-user-username></small></div>
+      <button type="button" data-logout>Đăng xuất</button>
+    </div>
+  </header>
+  <main>
+    <h1>Xin chào, <span data-user-name>...</span>!</h1>
+    <p class="sub">Nội dung riêng của công ty / tập thể. Usercode: <b data-user-usercode></b> · Vai trò: <b data-user-role></b></p>
+    <div class="grid">
+      <div class="card"><span>Mục 1</span><strong>-</strong></div>
+      <div class="card"><span>Mục 2</span><strong>-</strong></div>
+      <div class="card"><span>Mục 3</span><strong>-</strong></div>
+    </div>
+  </main>
+  <script type="module" src="guard.js"></script>
+</body>
+</html>
