@@ -1,1 +1,4 @@
 test-accounts.local.json
+# File key của Firebase/Google Cloud: tuyệt đối không commit
+secrets/
+*-key.json
