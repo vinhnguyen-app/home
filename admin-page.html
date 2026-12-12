@@ -511,6 +511,7 @@
                                         <th class="py-3.5 px-4">Phòng ban</th>
                                         <th class="py-3.5 px-4">Trạng thái</th>
                                         <th class="py-3.5 px-4">Ngày tạo</th>
+                                        <th class="py-3.5 px-4 hidden xl:table-cell">Đăng nhập gần nhất</th>
                                         <th class="py-3.5 px-6 text-right">Thao tác</th>
                                     </tr>
                                 </thead>
@@ -781,15 +782,19 @@
     <!-- MODAL: CHỈNH SỬA / XEM CHI TIẾT TÀI KHOẢN  -->
     <!-- ========================================== -->
     <div id="edit-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto border border-slate-200 dark:border-slate-700 shadow-2xl animate-fade-in">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-lg lg:max-w-6xl w-full max-h-[92vh] overflow-y-auto border border-slate-200 dark:border-slate-700 shadow-2xl animate-fade-in">
             <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
-                <h3 class="text-lg font-bold text-slate-900 dark:text-white">Chỉnh sửa thông tin tài khoản</h3>
+                <h3 class="text-xl font-bold text-slate-900 dark:text-white">Chỉnh sửa thông tin tài khoản</h3>
                 <button onclick="closeEditModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
                     <i class="fa-solid fa-xmark text-lg"></i>
                 </button>
             </div>
-            <form id="edit-account-form" onsubmit="handleSaveEdit(event)" class="p-6 space-y-4">
+            <!-- Tóm tắt tài khoản -->
+            <div id="edit-summary" class="px-6 py-4 bg-slate-50 dark:bg-slate-900/40 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center gap-x-8 gap-y-3"></div>
+            <form id="edit-account-form" onsubmit="handleSaveEdit(event)" class="p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <input type="hidden" id="edit-id">
+                <div class="space-y-4">
+                    <p class="flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-slate-100"><i class="fa-solid fa-id-card text-indigo-500"></i>Thông tin tài khoản</p>
                 <div>
                     <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Họ và tên</label>
                     <input type="text" id="edit-fullname" required class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none focus:border-indigo-500">
@@ -828,9 +833,41 @@
                         </select>
                     </div>
                 </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Email</label>
+                    <input type="email" id="edit-email" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none focus:border-indigo-500">
+                </div>
+                </div>
+                <div class="space-y-4">
+                    <p class="flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-slate-100"><i class="fa-solid fa-shield-halved text-indigo-500"></i>Truy cập &amp; bảo mật</p>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Usercode (công ty / tập thể)</label>
+                    <input type="text" id="edit-usercode" list="usercode-presets" placeholder="VD: congty-a" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none focus:border-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Trang riêng (ghi đè usercode, tùy chọn)</label>
+                    <input type="text" id="edit-redirect" list="redirect-presets" placeholder="Để trống để dùng trang mặc định" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none focus:border-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Mật khẩu hiện tại</label>
+                    <div class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-700">
+                        <span id="edit-current-password" class="flex-1 font-mono text-sm text-slate-700 dark:text-slate-200 truncate">••••••</span>
+                        <button type="button" onclick="toggleCurrentPassword()" title="Hiện/Ẩn" class="text-slate-400 hover:text-indigo-600"><i id="edit-current-password-icon" class="fa-regular fa-eye"></i></button>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Đặt lại mật khẩu (tùy chọn)</label>
+                    <input type="password" id="edit-password" minlength="6" placeholder="Để trống nếu không đổi" autocomplete="new-password" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none focus:border-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Ghi chú</label>
+                    <textarea id="edit-notes" rows="2" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none"></textarea>
+                </div>
+                </div>
+                <div class="space-y-4">
+                    <p class="flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-slate-100"><i class="fa-solid fa-crown text-indigo-500"></i>Gói sử dụng &amp; thời hạn</p>
                 <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-700 space-y-3">
-                    <p class="text-xs font-semibold uppercase text-slate-500">Gói sử dụng &amp; thời hạn</p>
-                    <div class="grid grid-cols-3 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3">
                         <div>
                             <label class="block text-[11px] text-slate-500 mb-1">Gói</label>
                             <select id="edit-plan" onchange="onPlanChange('edit')" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none focus:border-indigo-500">
@@ -857,30 +894,11 @@
                     </div>
                     <div>
                         <p class="text-[11px] text-slate-500 mb-1">Chức năng cao cấp được dùng</p>
-                        <div id="edit-features" class="grid grid-cols-2 gap-1.5"></div>
+                        <div id="edit-features" class="grid grid-cols-1 gap-2"></div>
                     </div>
                 </div>
-                <div>
-                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Email</label>
-                    <input type="email" id="edit-email" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none focus:border-indigo-500">
                 </div>
-                <div>
-                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Usercode (công ty / tập thể)</label>
-                    <input type="text" id="edit-usercode" list="usercode-presets" placeholder="VD: congty-a" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none focus:border-indigo-500">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Trang riêng (ghi đè usercode, tùy chọn)</label>
-                    <input type="text" id="edit-redirect" list="redirect-presets" placeholder="Để trống để dùng trang mặc định" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none focus:border-indigo-500">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Đặt lại mật khẩu (tùy chọn)</label>
-                    <input type="password" id="edit-password" minlength="6" placeholder="Để trống nếu không đổi" autocomplete="new-password" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none focus:border-indigo-500">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1.5">Ghi chú</label>
-                    <textarea id="edit-notes" rows="2" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none"></textarea>
-                </div>
-                <div class="pt-4 flex justify-end gap-3">
+                <div class="lg:col-span-3 pt-4 border-t border-slate-200 dark:border-slate-700 flex justify-end gap-3">
                     <button type="button" onclick="closeEditModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700">Hủy</button>
                     <button type="submit" class="px-5 py-2 rounded-xl text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white">Cập nhật</button>
                 </div>
@@ -1660,6 +1678,7 @@
                         }
                     </td>
                     <td class="py-3.5 px-4 text-xs text-slate-500">${acc.createdAt}</td>
+                    <td class="py-3.5 px-4 text-xs text-slate-500 hidden xl:table-cell">${acc.lastLoginAt ? formatDateTime(acc.lastLoginAt) : '-'}</td>
                     <td class="py-3.5 px-6 text-right">
                         <div class="flex items-center justify-end gap-1.5">
                             <button onclick="switchTab('plans'); document.getElementById('plan-search').value='${acc.id}'; planFilter='all'; renderPlansTab();" title="Gói & thời hạn" class="p-2 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-500/10 transition-colors">
@@ -1722,12 +1741,46 @@
             document.getElementById('edit-plan-expires').value = acc.planExpiresAt || '';
             renderFeatureChecks('edit', acc.premiumFeatures);
             updatePlanStateLabel();
+            renderEditSummary(acc);
             document.getElementById('edit-password').value = '';
 
             const modal = document.getElementById('edit-modal');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
             if (focusPassword) setTimeout(() => document.getElementById('edit-password').focus(), 50);
+        }
+
+        function renderEditSummary(acc) {
+            const item = (label, value) => `<div><p class="text-[11px] uppercase tracking-wide text-slate-400">${label}</p><p class="text-sm font-semibold text-slate-800 dark:text-slate-100">${value}</p></div>`;
+            const lastLogin = acc.lastLoginAt ? formatDateTime(acc.lastLoginAt) : 'Chưa đăng nhập';
+            document.getElementById('edit-summary').innerHTML = `
+                <div class="flex items-center gap-3 mr-4">
+                    <img src="https://ui-avatars.com/api/?name=${encodeURIComponent(acc.fullName)}&background=random&color=fff&size=96" class="w-14 h-14 rounded-2xl">
+                    <div>
+                        <p class="text-lg font-bold text-slate-900 dark:text-white">${escapeHtml(acc.fullName)}</p>
+                        <p class="text-sm text-slate-500">@${escapeHtml(acc.username)}${acc.email ? ' · ' + escapeHtml(acc.email) : ''}</p>
+                    </div>
+                </div>
+                ${item('Vai trò', getRoleBadge(acc.role))}
+                ${item('Trạng thái', acc.status === 'active' ? '<span class="text-emerald-600">Đang hoạt động</span>' : '<span class="text-rose-600">Đã bị khóa</span>')}
+                ${item('Usercode', acc.usercode ? escapeHtml(acc.usercode) : '<span class="text-slate-400">-</span>')}
+                ${item('Gói', planBadge(acc))}
+                ${item('Ngày tạo', acc.createdAt)}
+                ${item('Đăng nhập gần nhất', lastLogin)}`;
+            const pwEl = document.getElementById('edit-current-password');
+            pwEl.dataset.pw = acc.password || '';
+            pwEl.dataset.shown = '0';
+            pwEl.textContent = acc.password ? '••••••••' : 'Chưa lưu (đặt lại để xem)';
+            document.getElementById('edit-current-password-icon').className = 'fa-regular fa-eye';
+        }
+
+        function toggleCurrentPassword() {
+            const el = document.getElementById('edit-current-password');
+            if (!el.dataset.pw) return;
+            const show = el.dataset.shown !== '1';
+            el.dataset.shown = show ? '1' : '0';
+            el.textContent = show ? el.dataset.pw : '••••••••';
+            document.getElementById('edit-current-password-icon').className = show ? 'fa-regular fa-eye-slash' : 'fa-regular fa-eye';
         }
 
         function closeEditModal() {
