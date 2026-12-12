@@ -382,6 +382,38 @@
                                 </div>
                             </div>
 
+                            <!-- Gói sử dụng & thời hạn -->
+                            <div class="pt-4 border-t border-slate-100 dark:border-slate-700 space-y-4">
+                                <p class="text-sm font-semibold text-slate-800 dark:text-slate-200">Gói sử dụng &amp; thời hạn</p>
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                    <div>
+                                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Gói</label>
+                                        <select id="new-plan" onchange="onPlanChange('new')" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-300 dark:border-slate-600 focus:border-indigo-500 outline-none text-sm">
+                                            <option value="free">Free (miễn phí)</option>
+                                            <option value="premium">Premium (cao cấp)</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Ngày bắt đầu</label>
+                                        <input type="date" id="new-plan-start" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-300 dark:border-slate-600 focus:border-indigo-500 outline-none text-sm">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Ngày hết hạn</label>
+                                        <input type="date" id="new-plan-expires" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-300 dark:border-slate-600 focus:border-indigo-500 outline-none text-sm">
+                                        <div class="flex gap-1.5 mt-1.5">
+                                            <button type="button" onclick="extendPlan('new', 1)" class="px-2 py-0.5 text-xs rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">+1 tháng</button>
+                                            <button type="button" onclick="extendPlan('new', 3)" class="px-2 py-0.5 text-xs rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">+3 tháng</button>
+                                            <button type="button" onclick="extendPlan('new', 12)" class="px-2 py-0.5 text-xs rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">+1 năm</button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <p class="text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Chức năng cao cấp được dùng (khi còn hạn Premium)</p>
+                                    <div id="new-features" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Chức năng Free luôn dùng được, kể cả khi hết hạn. Để trống ngày hết hạn = không giới hạn.</p>
+                                </div>
+                            </div>
+
                             <!-- Status & Options -->
                             <div class="pt-4 border-t border-slate-100 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                                 <div>
@@ -615,6 +647,32 @@
                         <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Thiết lập cấu hình vận hành và các tiêu chuẩn bảo mật chung.</p>
                     </div>
 
+                    <!-- Danh mục chức năng (lưu ở Firestore: settings/features) -->
+                    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                        <div class="p-6 space-y-4">
+                            <div class="flex items-center justify-between gap-3">
+                                <div>
+                                    <h3 class="text-base font-bold text-slate-900 dark:text-white">Danh mục chức năng</h3>
+                                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Free: ai cũng dùng được, kể cả khi hết hạn. Premium: chỉ dùng khi gói Premium còn hạn và được bật cho tài khoản. Mã chức năng dùng trong trang công ty qua thuộc tính <code>data-feature="mã"</code>.</p>
+                                </div>
+                                <button type="button" onclick="addFeatureRow()" class="shrink-0 px-3 py-2 text-xs font-medium rounded-xl bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300"><i class="fa-solid fa-plus mr-1"></i>Thêm chức năng</button>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-sm">
+                                    <thead>
+                                        <tr class="text-left text-xs uppercase text-slate-500">
+                                            <th class="py-2 pr-3">Mã</th><th class="py-2 pr-3">Tên hiển thị</th><th class="py-2 pr-3">Loại</th><th class="py-2"></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="feature-catalog-body"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700 flex justify-end rounded-b-2xl">
+                            <button type="button" onclick="saveFeatureCatalog()" class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-xl shadow-sm">Lưu danh mục chức năng</button>
+                        </div>
+                    </div>
+
                     <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm divide-y divide-slate-200 dark:divide-slate-700">
                         <div class="p-6 space-y-4">
                             <h3 class="text-base font-bold text-slate-900 dark:text-white">Thông tin chung</h3>
@@ -683,7 +741,7 @@
     <!-- MODAL: CHỈNH SỬA / XEM CHI TIẾT TÀI KHOẢN  -->
     <!-- ========================================== -->
     <div id="edit-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-lg w-full border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden animate-fade-in">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto border border-slate-200 dark:border-slate-700 shadow-2xl animate-fade-in">
             <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
                 <h3 class="text-lg font-bold text-slate-900 dark:text-white">Chỉnh sửa thông tin tài khoản</h3>
                 <button onclick="closeEditModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
@@ -728,6 +786,38 @@
                             <option value="active">Đang hoạt động</option>
                             <option value="locked">Đã bị khóa</option>
                         </select>
+                    </div>
+                </div>
+                <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-700 space-y-3">
+                    <p class="text-xs font-semibold uppercase text-slate-500">Gói sử dụng &amp; thời hạn</p>
+                    <div class="grid grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-[11px] text-slate-500 mb-1">Gói</label>
+                            <select id="edit-plan" onchange="onPlanChange('edit')" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none focus:border-indigo-500">
+                                <option value="free">Free</option>
+                                <option value="premium">Premium</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-500 mb-1">Bắt đầu</label>
+                            <input type="date" id="edit-plan-start" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none focus:border-indigo-500">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-500 mb-1">Hết hạn</label>
+                            <input type="date" id="edit-plan-expires" onchange="updatePlanStateLabel()" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none focus:border-indigo-500">
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-[11px] text-slate-500 mr-1">Gia hạn:</span>
+                        <button type="button" onclick="extendPlan('edit', 1)" class="px-2 py-0.5 text-xs rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">+1 tháng</button>
+                        <button type="button" onclick="extendPlan('edit', 3)" class="px-2 py-0.5 text-xs rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">+3 tháng</button>
+                        <button type="button" onclick="extendPlan('edit', 12)" class="px-2 py-0.5 text-xs rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">+1 năm</button>
+                        <button type="button" onclick="document.getElementById('edit-plan-expires').value=''" class="px-2 py-0.5 text-xs rounded-lg bg-slate-200 text-slate-700 dark:bg-slate-600 dark:text-slate-200">Không giới hạn</button>
+                        <span id="edit-plan-state" class="ml-auto text-[11px] font-semibold"></span>
+                    </div>
+                    <div>
+                        <p class="text-[11px] text-slate-500 mb-1">Chức năng cao cấp được dùng</p>
+                        <div id="edit-features" class="grid grid-cols-2 gap-1.5"></div>
                     </div>
                 </div>
                 <div>
@@ -790,6 +880,8 @@
         //   password (mật khẩu dạng chữ thường để admin xem lại),
         //   role ('Admin' | 'Moderator' | 'Editor' | 'User'), isadmin (bool),
         //   usercode (mã công ty / tập thể -> trang pages/<usercode>.html),
+        //   plan ('free' | 'premium'), planStartAt, planExpiresAt (chuỗi 'YYYY-MM-DD', trống = không giới hạn),
+        //   premiumFeatures (mảng mã chức năng cao cấp được bật),
         //   department, status ('active' | 'locked'), redirectUrl (trang đích sau đăng nhập),
         //   notes, createdAt, updatedAt, lastLoginAt, createdBy
         // Collection "auditLogs": { action, actor, actorUsername, status, createdAt }
@@ -853,13 +945,156 @@
                 notes: d.notes || '',
                 createdAt: formatDate(d.createdAt),
                 lastLoginAt: d.lastLoginAt || null,
-                password: typeof d.password === 'string' ? d.password : ''
+                password: typeof d.password === 'string' ? d.password : '',
+                plan: d.plan === 'premium' ? 'premium' : 'free',
+                planStartAt: d.planStartAt || '',
+                planExpiresAt: d.planExpiresAt || '',
+                premiumFeatures: Array.isArray(d.premiumFeatures) ? d.premiumFeatures : []
             };
         }
 
         let accounts = [];
         let auditLogs = [];
         let currentAdmin = null;
+
+        // --- GÓI SỬ DỤNG, THỜI HẠN & DANH MỤC CHỨC NĂNG ---
+        // settings/features = { features: [{ key, name, tier: 'free' | 'premium' }] }
+        const DEFAULT_FEATURES = [
+            { key: 'thong-bao', name: 'Xem thông báo', tier: 'free' },
+            { key: 'ho-so', name: 'Hồ sơ cá nhân', tier: 'free' },
+            { key: 'bao-cao', name: 'Báo cáo nâng cao', tier: 'premium' },
+            { key: 'xuat-file', name: 'Xuất Excel / PDF', tier: 'premium' },
+            { key: 'ho-tro-uu-tien', name: 'Hỗ trợ ưu tiên', tier: 'premium' }
+        ];
+        let featureCatalog = DEFAULT_FEATURES.map(f => ({ ...f }));
+
+        function todayStr() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+        function addMonths(dateStr, months) {
+            const base = dateStr ? new Date(dateStr + 'T00:00:00') : new Date();
+            const d = new Date(base.getFullYear(), base.getMonth() + months, base.getDate());
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+        function fmtDay(dateStr) {
+            return dateStr ? dateStr.split('-').reverse().join('/') : '';
+        }
+        // 'none' | 'active' | 'expired'
+        function planState(acc) {
+            if (acc.plan !== 'premium') return 'none';
+            if (acc.planExpiresAt && acc.planExpiresAt < todayStr()) return 'expired';
+            return 'active';
+        }
+        function planBadge(acc) {
+            const st = planState(acc);
+            if (st === 'none') return '<span class="text-[11px] text-slate-500">Free</span>';
+            const until = acc.planExpiresAt ? ` · đến ${fmtDay(acc.planExpiresAt)}` : ' · không giới hạn';
+            return st === 'active'
+                ? `<span class="text-[11px] font-semibold text-amber-600">★ Premium${until}</span>`
+                : `<span class="text-[11px] font-semibold text-rose-600">Premium hết hạn ${fmtDay(acc.planExpiresAt)}</span>`;
+        }
+
+        function renderFeatureChecks(prefix, selected) {
+            const box = document.getElementById(`${prefix}-features`);
+            const premium = featureCatalog.filter(f => f.tier === 'premium');
+            box.innerHTML = premium.length ? premium.map(f => `
+                <label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+                    <input type="checkbox" value="${escapeHtml(f.key)}" ${selected.includes(f.key) ? 'checked' : ''} class="rounded border-slate-300">
+                    ${escapeHtml(f.name)}
+                </label>`).join('') : '<p class="text-xs text-slate-400">Chưa có chức năng Premium nào trong danh mục.</p>';
+        }
+        function readFeatureChecks(prefix) {
+            return [...document.querySelectorAll(`#${prefix}-features input[type=checkbox]:checked`)].map(i => i.value);
+        }
+        function onPlanChange(prefix) {
+            const plan = document.getElementById(`${prefix}-plan`).value;
+            if (plan === 'premium') {
+                const start = document.getElementById(`${prefix}-plan-start`);
+                const exp = document.getElementById(`${prefix}-plan-expires`);
+                if (!start.value) start.value = todayStr();
+                if (!exp.value) exp.value = addMonths(todayStr(), 1);
+                if (!readFeatureChecks(prefix).length) {
+                    renderFeatureChecks(prefix, featureCatalog.filter(f => f.tier === 'premium').map(f => f.key));
+                }
+            }
+            updatePlanStateLabel();
+        }
+        // Gia hạn: cộng thêm từ ngày hết hạn hiện tại (nếu còn hạn) hoặc từ hôm nay
+        function extendPlan(prefix, months) {
+            const planSel = document.getElementById(`${prefix}-plan`);
+            if (planSel.value !== 'premium') { planSel.value = 'premium'; onPlanChange(prefix); }
+            const exp = document.getElementById(`${prefix}-plan-expires`);
+            const from = exp.value && exp.value >= todayStr() ? exp.value : todayStr();
+            exp.value = addMonths(from, months);
+            updatePlanStateLabel();
+        }
+        function updatePlanStateLabel() {
+            const el = document.getElementById('edit-plan-state');
+            if (!el) return;
+            const st = planState({ plan: document.getElementById('edit-plan').value, planExpiresAt: document.getElementById('edit-plan-expires').value });
+            el.textContent = st === 'active' ? 'Đang còn hạn' : st === 'expired' ? 'Đã hết hạn (chỉ dùng chức năng Free)' : 'Gói Free';
+            el.className = 'ml-auto text-[11px] font-semibold ' + (st === 'active' ? 'text-emerald-600' : st === 'expired' ? 'text-rose-600' : 'text-slate-500');
+        }
+
+        async function loadFeatureCatalog() {
+            try {
+                const { db, doc, getDoc } = await fsReady;
+                const snap = await getDoc(doc(db, 'settings', 'features'));
+                if (snap.exists() && Array.isArray(snap.data().features)) featureCatalog = snap.data().features;
+            } catch (err) {
+                console.warn('Không đọc được settings/features:', err);
+            }
+            renderFeatureCatalog();
+            renderFeatureChecks('new', []);
+        }
+        function renderFeatureCatalog() {
+            const sel = 'px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-sm outline-none';
+            document.getElementById('feature-catalog-body').innerHTML = featureCatalog.map((f, i) => `
+                <tr class="border-t border-slate-100 dark:border-slate-700">
+                    <td class="py-2 pr-3"><input data-i="${i}" data-k="key" value="${escapeHtml(f.key)}" placeholder="vd: bao-cao" class="${sel} w-36 font-mono"></td>
+                    <td class="py-2 pr-3"><input data-i="${i}" data-k="name" value="${escapeHtml(f.name)}" placeholder="Tên chức năng" class="${sel} w-full"></td>
+                    <td class="py-2 pr-3"><select data-i="${i}" data-k="tier" class="${sel}">
+                        <option value="free" ${f.tier === 'free' ? 'selected' : ''}>Free</option>
+                        <option value="premium" ${f.tier === 'premium' ? 'selected' : ''}>Premium</option>
+                    </select></td>
+                    <td class="py-2 text-right"><button type="button" onclick="removeFeatureRow(${i})" title="Xóa" class="p-2 text-slate-400 hover:text-rose-600"><i class="fa-solid fa-trash-can"></i></button></td>
+                </tr>`).join('');
+        }
+        function syncFeatureInputs() {
+            document.querySelectorAll('#feature-catalog-body [data-i]').forEach(el => {
+                featureCatalog[Number(el.dataset.i)][el.dataset.k] = el.value.trim();
+            });
+        }
+        function addFeatureRow() {
+            syncFeatureInputs();
+            featureCatalog.push({ key: '', name: '', tier: 'premium' });
+            renderFeatureCatalog();
+        }
+        function removeFeatureRow(i) {
+            syncFeatureInputs();
+            featureCatalog.splice(i, 1);
+            renderFeatureCatalog();
+        }
+        async function saveFeatureCatalog() {
+            syncFeatureInputs();
+            const list = featureCatalog.map(f => ({ key: f.key.toLowerCase(), name: f.name || f.key, tier: f.tier === 'premium' ? 'premium' : 'free' }));
+            const keys = list.map(f => f.key);
+            if (list.some(f => !/^[a-z0-9_-]{1,40}$/.test(f.key))) { showToast('Mã chức năng chỉ gồm chữ thường, số, gạch ngang, gạch dưới.', 'error'); return; }
+            if (new Set(keys).size !== keys.length) { showToast('Mã chức năng bị trùng.', 'error'); return; }
+            try {
+                const { db, doc, setDoc, serverTimestamp } = await fsReady;
+                await setDoc(doc(db, 'settings', 'features'), { features: list, updatedAt: serverTimestamp(), updatedBy: currentAdmin ? currentAdmin.username : null });
+                featureCatalog = list;
+                renderFeatureCatalog();
+                renderFeatureChecks('new', []);
+                await addAuditLog('Cập nhật danh mục chức năng', 'Thành công');
+                showToast('Đã lưu danh mục chức năng!', 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Lỗi khi lưu danh mục: ' + (err.message || err), 'error');
+            }
+        }
 
         // --- XEM MẬT KHẨU (theo yêu cầu: lưu dạng chữ thường ở trường "password") ---
         // CẢNH BÁO: khi rules Firestore còn mở, ai có link web cũng đọc được trường này.
@@ -962,7 +1197,7 @@
             initChart();
             try {
                 if (!(await verifyAdmin())) return;
-                await Promise.all([loadAccounts(), loadAuditLogs()]);
+                await Promise.all([loadAccounts(), loadAuditLogs(), loadFeatureCatalog()]);
             } catch (err) {
                 console.error(err);
                 showToast('Không kết nối được Firestore: ' + (err.message || err), 'error');
@@ -1061,6 +1296,10 @@
             const notes = document.getElementById('new-notes').value.trim();
             const usercode = readUsercode('new-usercode');
             if (usercode === null) return;
+            const plan = document.getElementById('new-plan').value;
+            const planStartAt = document.getElementById('new-plan-start').value;
+            const planExpiresAt = document.getElementById('new-plan-expires').value;
+            const premiumFeatures = readFeatureChecks('new');
 
             if (!/^[a-z0-9._-]{3,40}$/.test(username)) {
                 showToast('Username chỉ gồm chữ thường, số, dấu chấm, gạch dưới, gạch ngang (3–40 ký tự).', 'error');
@@ -1085,6 +1324,10 @@
                     role,
                     isadmin: role === 'Admin',
                     usercode,
+                    plan,
+                    planStartAt,
+                    planExpiresAt,
+                    premiumFeatures,
                     department,
                     status: isActive ? 'active' : 'locked',
                     redirectUrl,
@@ -1097,6 +1340,7 @@
                 await addAuditLog(`Tạo tài khoản mới (${username}) - Vai trò: ${role}`, 'Thành công');
 
                 form.reset();
+                renderFeatureChecks('new', []);
                 await loadAccounts();
                 renderAccountsTable();
                 showToast(`Đã tạo thành công tài khoản cho ${fullName}!`, 'success');
@@ -1161,7 +1405,7 @@
                             </div>
                         </div>
                     </td>
-                    <td class="py-3.5 px-4">${getRoleBadge(acc.role)}</td>
+                    <td class="py-3.5 px-4">${getRoleBadge(acc.role)}<div class="mt-1">${planBadge(acc)}</div></td>
                     <td class="py-3.5 px-4 text-slate-600 dark:text-slate-300">${escapeHtml(acc.department)}</td>
                     <td class="py-3.5 px-4">
                         ${acc.status === 'active'
@@ -1224,6 +1468,11 @@
             document.getElementById('edit-email').value = acc.email || '';
             document.getElementById('edit-redirect').value = acc.redirectUrl || '';
             document.getElementById('edit-usercode').value = acc.usercode || '';
+            document.getElementById('edit-plan').value = acc.plan;
+            document.getElementById('edit-plan-start').value = acc.planStartAt || '';
+            document.getElementById('edit-plan-expires').value = acc.planExpiresAt || '';
+            renderFeatureChecks('edit', acc.premiumFeatures);
+            updatePlanStateLabel();
             document.getElementById('edit-password').value = '';
 
             const modal = document.getElementById('edit-modal');
@@ -1260,6 +1509,10 @@
                 role,
                 isadmin: role === 'Admin',
                 usercode,
+                plan: document.getElementById('edit-plan').value,
+                planStartAt: document.getElementById('edit-plan-start').value,
+                planExpiresAt: document.getElementById('edit-plan-expires').value,
+                premiumFeatures: readFeatureChecks('edit'),
                 department: document.getElementById('edit-department').value,
                 status,
                 redirectUrl: document.getElementById('edit-redirect').value.trim(),
