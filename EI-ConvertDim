@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ConvertDIM Web</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231f7a4d'/%3E%3Cpath d='M8 9h16v3H8zm0 6h16v3H8zm0 6h10v3H8z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css?v=7">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">EI</span><div><b>ConvertDIM Web</b></div></div>
+  <nav class="tabs" id="tabs" role="tablist"></nav>
+  <div class="top-actions">
+    <button id="btnExport" class="btn small primary" title="Xuất tất cả các tab (trừ Setting) ra 1 file Excel">Xuất Excel</button>
+    <button id="btnUndo" class="ghost" title="Hoàn tác thao tác vừa làm (Ctrl+Z)" disabled>↶ Hoàn tác</button>
+  </div>
+</header>
+
+<main id="main">
+  <div class="work" id="work">
+    <section id="gridHost"></section>
+    <aside class="side">
+      <section class="toolbar" id="toolbar"></section>
+      <section class="info-row" id="infoRow"></section>
+      <footer class="author">© VinhNguyen<br>web1.0 2026.Dec.12</footer>
+    </aside>
+  </div>
+  <section id="settingsView" class="settings" hidden></section>
+</main>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<dialog id="dlg">
+  <form method="dialog" class="dlg">
+    <h3 id="dlgTitle"></h3>
+    <div id="dlgBody"></div>
+    <div class="dlg-actions" id="dlgActions"></div>
+  </form>
+</dialog>
+
+<script src="js/core.js?v=7"></script>
+<script src="js/grid.js?v=7"></script>
+<script src="js/storage.js?v=7"></script>
+<script src="js/xlsx.js?v=7"></script>
+<script src="js/app.js?v=7"></script>
+</body>
+</html>
