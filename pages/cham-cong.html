@@ -52,8 +52,7 @@
   .grid .we { background: #f1f5f9; }
   .grid .ho { background: #fee2e2; }
   .grid th.ho { color: #b91c1c; }
-  .grid .ot { color: #c2410c; font-weight: 700; }
-  .grid .nt { color: #6d28d9; }
+  .grid td.hasot { background: #ffedd5; color: #c2410c; font-weight: 700; }
   .grid .lv { color: #0369a1; font-weight: 700; }
   .grid .ab { color: #be123c; font-weight: 700; }
   .grid .sticky { position: sticky; left: 0; background: #fff; z-index: 2; text-align: left; }
@@ -107,10 +106,9 @@
       <div class="legend">
         <span><i style="background:#f1f5f9"></i>Ngày nghỉ tuần</span>
         <span><i style="background:#fee2e2"></i>Ngày lễ</span>
-        <span><b class="ot" style="color:#c2410c">+2</b> giờ OT</span>
-        <span><b style="color:#6d28d9">🌙</b> có giờ đêm</span>
-        <span><b style="color:#0369a1">P</b> phép · <b style="color:#0369a1">Ô</b> ốm · <b style="color:#be123c">KL</b> không lương · <b style="color:#be123c">V</b> vắng</span>
-        <span>Bấm vào ô để chấm công / sửa.</span>
+        <span><i style="background:#ffedd5"></i>Có làm thêm (OT)</span>
+        <span>P phép · Ô ốm · KL không lương · V vắng</span>
+        <span>Số trong ô = tổng giờ làm. Bấm vào ô để chấm công.</span>
       </div>
     </div>
     <div class="card">
@@ -138,7 +136,7 @@
     <div class="card">
       <h2>Danh sách nhân viên</h2>
       <div class="scroll"><table id="empTable"></table></div>
-      <p class="muted">Nhân viên "Nghỉ việc" sẽ không hiện trong bảng chấm công (dữ liệu cũ vẫn giữ).</p>
+      <p class="muted">Nhân viên "Nghỉ việc" sẽ ẩn khỏi bảng chấm công nhưng vẫn giữ dữ liệu. "Xóa" là xóa hẳn nhân viên.</p>
     </div>
   </section>
 
@@ -220,7 +218,7 @@
 
 <script type="module">
 import { db } from './membership.js';
-import { collection, doc, getDoc, getDocs, setDoc, updateDoc, addDoc, deleteField, serverTimestamp }
+import { collection, doc, getDoc, getDocs, setDoc, updateDoc, addDoc, deleteDoc, deleteField, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 const $ = id => document.getElementById(id);
@@ -337,7 +335,7 @@ function cellHtml(rec, ds) {
   if (!rec) return '';
   if (rec.st) return `<span class="${rec.st === 'P' || rec.st === 'O' ? 'lv' : 'ab'}">${rec.st === 'O' ? 'Ô' : rec.st}</span>`;
   const x = calcDay(rec, ds);
-  return `${fmt(x.reg) || '0'}${x.ot ? `<span class="ot">+${fmt(x.ot)}</span>` : ''}${x.nReg + x.nOt ? '<span class="nt">🌙</span>' : ''}`;
+  return fmt(x.reg + x.ot) || '0';
 }
 function renderGrid() {
   const n = daysInMonth(curMonth), hm = holidayMap();
@@ -346,16 +344,17 @@ function renderGrid() {
     const ds = `${curMonth}-${pad(d)}`, t = dayType(ds);
     h += `<th class="${t}" title="${esc(hm[ds] || '')}">${d}<br><span style="font-weight:400">${WD[new Date(ds + 'T00:00:00').getDay()]}</span></th>`;
   }
-  h += '<th>Giờ</th><th>OT</th></tr></thead><tbody>';
+  h += '<th>Công</th><th>Giờ</th></tr></thead><tbody>';
   const list = activeEmps();
   for (const e of list) {
     const recs = monthData[e.id] || {}, s = summarize(e.id);
     h += `<tr><td class="sticky l"><b>${esc(e.code)}</b> ${esc(e.name)}</td>`;
     for (let d = 1; d <= n; d++) {
       const ds = `${curMonth}-${pad(d)}`;
-      h += `<td class="c ${dayType(ds)}" data-emp="${e.id}" data-day="${pad(d)}" title="${esc(recs[pad(d)]?.note || '')}">${cellHtml(recs[pad(d)], ds)}</td>`;
+      const x = recs[pad(d)] && !recs[pad(d)].st ? calcDay(recs[pad(d)], ds) : null;
+      h += `<td class="c ${dayType(ds)}${x && x.ot ? ' hasot' : ''}" data-emp="${e.id}" data-day="${pad(d)}" title="${esc(recs[pad(d)]?.note || '')}">${cellHtml(recs[pad(d)], ds)}</td>`;
     }
-    h += `<td><b>${fmt0(s.reg)}</b></td><td class="ot">${fmt(s.ot)}</td></tr>`;
+    h += `<td>${s.days}</td><td><b>${fmt0(s.reg + s.ot)}</b></td></tr>`;
   }
   if (!list.length) h += `<tr><td colspan="${n + 3}" class="muted" style="padding:20px">Chưa có nhân viên. Thêm ở tab "Nhân viên".</td></tr>`;
   $('grid').innerHTML = h + '</tbody>';
@@ -363,9 +362,9 @@ function renderGrid() {
 function renderSummary() {
   const list = activeEmps();
   const rows = list.map(e => ({ e, s: summarize(e.id) }));
+  rows.forEach(({ s }) => { s.off = s.leave + s.sick + s.unpaid; });
   const T = rows.reduce((t, { s }) => { for (const k in s) t[k] = (t[k] || 0) + s[k]; return t; }, {});
-  const cols = [['days', 'Ngày đi làm'], ['reg', 'Giờ thường'], ['ot', 'Giờ OT'], ['night', 'Giờ đêm'], ['weH', 'Giờ làm ngày nghỉ tuần'],
-    ['hoH', 'Giờ làm ngày lễ'], ['hoDays', 'Ngày lễ đi làm'], ['hoPaid', 'Ngày lễ nghỉ hưởng lương'], ['leave', 'Nghỉ phép'], ['sick', 'Nghỉ ốm'], ['unpaid', 'Nghỉ KL / vắng'], ['paidH', 'Giờ hưởng lương khi nghỉ'], ['conv', 'Tổng giờ công quy đổi']];
+  const cols = [['days', 'Ngày công'], ['reg', 'Giờ thường'], ['ot', 'Giờ OT'], ['night', 'Giờ đêm'], ['hoH', 'Giờ ngày lễ'], ['off', 'Ngày nghỉ'], ['conv', 'Giờ công quy đổi']];
   let h = `<thead><tr><th class="l">Mã</th><th class="l">Họ tên</th><th class="l">Bộ phận</th>${cols.map(c => `<th>${c[1]}</th>`).join('')}</tr></thead><tbody>`;
   h += rows.map(({ e, s }) => `<tr><td class="l">${esc(e.code)}</td><td class="l">${esc(e.name)}</td><td class="l">${esc(e.dept)}</td>${cols.map(c => `<td${c[0] === 'conv' ? ' style="font-weight:700;color:#4338ca"' : ''}>${fmt(s[c[0]])}</td>`).join('')}</tr>`).join('');
   h += `</tbody><tfoot><tr><td colspan="3" class="l">Tổng (${rows.length} NV)</td>${cols.map(c => `<td>${fmt(T[c[0]])}</td>`).join('')}</tr></tfoot>`;
@@ -374,8 +373,8 @@ function renderSummary() {
   let hoInMonth = 0, workDays = 0;
   for (let d = 1; d <= n; d++) { const t = dayType(`${curMonth}-${pad(d)}`); if (t === 'ho') hoInMonth++; if (t === 'nm') workDays++; }
   $('kpis').innerHTML = [
-    ['Nhân viên', list.length], ['Ngày làm việc trong tháng', workDays], ['Ngày lễ trong tháng', hoInMonth],
-    ['Tổng giờ thường', fmt0(T.reg)], ['Tổng giờ OT', fmt0(T.ot)], ['Tổng giờ đêm', fmt0(T.night)], ['Tổng giờ công quy đổi', fmt0(T.conv)]
+    ['Nhân viên', list.length], ['Ngày làm việc / ngày lễ', `${workDays} / ${hoInMonth}`],
+    ['Tổng giờ OT', fmt0(T.ot)], ['Tổng giờ công quy đổi', fmt0(T.conv)]
   ].map(([k, v]) => `<div class="kpi"><span>${k}</span><b>${v ?? 0}</b></div>`).join('');
   const c = cfg.coef;
   $('formulaNote').textContent = `Hệ số đang dùng – ngày thường ${c.nm_reg} / OT ${c.nm_ot}; nghỉ tuần ${c.we_reg} / OT ${c.we_ot}; lễ ${c.ho_reg} / OT ${c.ho_ot}; ca đêm +${c.night}, OT đêm +${r2(c.night + c.night_ot)}. Giờ chuẩn ${cfg.stdHours}h/ngày, giờ đêm ${cfg.nightStart}–${cfg.nightEnd}.`;
@@ -389,7 +388,7 @@ function renderEmps() {
       <td class="l"><input data-k="name" value="${esc(e.name)}" style="width:220px"></td>
       <td class="l"><input data-k="dept" value="${esc(e.dept)}" style="width:150px"></td>
       <td><select data-k="active"><option value="1"${e.active !== false ? ' selected' : ''}>Đang làm</option><option value="0"${e.active === false ? ' selected' : ''}>Nghỉ việc</option></select></td>
-      <td><button data-save>Lưu</button></td></tr>`).join('') +
+      <td><button data-save>Lưu</button> <button class="danger" data-del>Xóa</button></td></tr>`).join('') +
     (emps.length ? '' : '<tr><td colspan="5" class="muted">Chưa có nhân viên</td></tr>') + '</tbody>';
 }
 function renderConfig() {
@@ -508,6 +507,16 @@ $('addEmp').onclick = async () => {
   } catch (e) { alert('Lỗi: ' + e.message); }
 };
 $('empTable').addEventListener('click', async e => {
+  if (e.target.matches('[data-del]')) {
+    const emp = emps.find(x => x.id === e.target.closest('tr').dataset.id);
+    if (!emp || !confirm(`Xóa nhân viên ${emp.code ? emp.code + ' – ' : ''}${emp.name}?\nDữ liệu chấm công của người này sẽ không còn hiện trong bảng.\n(Nếu chỉ tạm nghỉ, hãy chọn "Nghỉ việc" thay vì xóa.)`)) return;
+    try {
+      await deleteDoc(doc(db, 'chamcong_employees', emp.id));
+      if (monthData[emp.id]) { await updateDoc(doc(db, 'chamcong_months', curMonth), { [`days.${emp.id}`]: deleteField() }).catch(() => {}); delete monthData[emp.id]; }
+      await loadEmps(); renderEmps(); renderAll(); toast('Đã xóa nhân viên');
+    } catch (err) { alert('Lỗi: ' + err.message); }
+    return;
+  }
   if (!e.target.matches('[data-save]')) return;
   const tr = e.target.closest('tr'), id = tr.dataset.id, v = k => tr.querySelector(`[data-k="${k}"]`).value.trim();
   try {
