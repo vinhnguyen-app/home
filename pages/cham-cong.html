@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chấm công</title>
+<!--
+  Ứng dụng "cham-cong" (pages/cham-cong.html) trong hệ thống vinhnguyen-app.
+  guard.js kiểm tra đăng nhập + thêm menu Home / Ứng dụng. Dữ liệu lưu trên Firestore:
+    chamcong_config/main        : hệ số, giờ chuẩn, ca mặc định, khung giờ đêm, ngày nghỉ tuần, ngày lễ
+    chamcong_employees/{id}     : nhân viên { code, name, dept, active }
+    chamcong_months/{YYYY-MM}   : { days: { <empId>: { "01": { in, out, brk, st, note } } } }
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px "Segoe UI", Inter, system-ui, sans-serif; background: #f1f5f9; color: #0f172a; opacity: 0; transition: opacity .2s; }
+  body.ready { opacity: 1; }
+  header { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 18px; background: #fff; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 17px; }
+  .logo { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg,#4f46e5,#0ea5e9); color: #fff; display: grid; place-items: center; font-size: 17px; }
+  .who { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+  .who-name { font-weight: 600; cursor: pointer; }
+  button, .btn { border: 1px solid #cbd5e1; background: #fff; color: #0f172a; border-radius: 9px; padding: 7px 12px; font: inherit; font-weight: 600; cursor: pointer; }
+  button:hover { background: #f8fafc; }
+  button.primary { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+  button.primary:hover { background: #4338ca; }
+  button.danger { color: #be123c; border-color: #fecdd3; }
+  button:disabled { opacity: .5; cursor: default; }
+  main { max-width: 1500px; margin: 0 auto; padding: 16px 18px 40px; }
+  .bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .bar .grow { flex: 1; }
+  .tabs { display: inline-flex; background: #e2e8f0; border-radius: 11px; padding: 3px; gap: 2px; }
+  .tabs button { border: 0; background: transparent; padding: 7px 14px; }
+  .tabs button.on { background: #fff; color: #4338ca; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  input, select, textarea { font: inherit; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: inherit; }
+  input[type=number] { width: 80px; }
+  .card { background: #fff; border-radius: 14px; box-shadow: 0 2px 10px rgba(15,23,42,.05); padding: 14px; margin-bottom: 14px; }
+  .card h2 { font-size: 15px; margin: 0 0 10px; }
+  .muted { color: #64748b; font-size: 12px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .kpi { background: #fff; border-radius: 12px; padding: 12px 14px; box-shadow: 0 2px 10px rgba(15,23,42,.05); }
+  .kpi span { font-size: 12px; color: #64748b; }
+  .kpi b { display: block; font-size: 22px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .scroll { overflow: auto; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { border: 1px solid #e2e8f0; padding: 5px 7px; text-align: center; white-space: nowrap; }
+  th { background: #f8fafc; font-size: 12px; font-weight: 700; color: #334155; position: sticky; top: 0; z-index: 1; }
+  td.l, th.l { text-align: left; }
+  tfoot td { font-weight: 700; background: #f8fafc; }
+  .grid td.c { cursor: pointer; min-width: 34px; font-size: 12px; padding: 4px 2px; }
+  .grid td.c:hover { outline: 2px solid #6366f1; outline-offset: -2px; }
+  .grid .we { background: #f1f5f9; }
+  .grid .ho { background: #fee2e2; }
+  .grid th.ho { color: #b91c1c; }
+  .grid .ot { color: #c2410c; font-weight: 700; }
+  .grid .nt { color: #6d28d9; }
+  .grid .lv { color: #0369a1; font-weight: 700; }
+  .grid .ab { color: #be123c; font-weight: 700; }
+  .grid .sticky { position: sticky; left: 0; background: #fff; z-index: 2; text-align: left; }
+  .grid th.sticky { z-index: 3; background: #f8fafc; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: #475569; margin-top: 8px; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; border: 1px solid #cbd5e1; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin-bottom: 10px; }
+  .row label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #475569; font-weight: 600; }
+  dialog { border: 0; border-radius: 16px; padding: 0; width: min(520px, 95vw); box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+  dialog::backdrop { background: rgba(15,23,42,.45); }
+  .dlg { padding: 18px; }
+  .dlg h3 { margin: 0 0 4px; }
+  .dlg .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
+  .preview { background: #f8fafc; border-radius: 10px; padding: 8px 10px; font-size: 12px; color: #334155; margin-top: 6px; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; }
+  .pill.we { background: #e2e8f0; } .pill.ho { background: #fee2e2; color: #b91c1c; } .pill.nm { background: #e0e7ff; color: #3730a3; }
+  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #0f172a; color: #fff; padding: 9px 16px; border-radius: 10px; font-size: 13px; z-index: 99; display: none; }
+  .hidden { display: none !important; }
+  .coef td input { width: 70px; text-align: center; }
+</style>
+</head>
+<body data-usercode="cham-cong">
+<header>
+  <div class="brand"><span class="logo">⏱</span><span>Chấm công</span></div>
+  <div class="who" data-web-switcher><span class="who-name" data-user-name>…</span><button type="button" data-logout>Đăng xuất</button></div>
+</header>
+
+<main>
+  <div class="bar">
+    <div class="tabs" id="tabs">
+      <button data-tab="month" class="on">📅 Bảng chấm công</button>
+      <button data-tab="emps">👥 Nhân viên</button>
+      <button data-tab="config">⚙ Hệ số &amp; ngày lễ</button>
+    </div>
+    <span class="grow"></span>
+    <button id="prevM" title="Tháng trước">◀</button>
+    <input type="month" id="month">
+    <button id="nextM" title="Tháng sau">▶</button>
+  </div>
+
+  <!-- BẢNG CHẤM CÔNG THEO THÁNG -->
+  <section id="tab-month">
+    <div class="kpis" id="kpis"></div>
+    <div class="card">
+      <div class="bar" style="margin-bottom:8px">
+        <h2 style="margin:0">Bảng chấm công <span id="mLabel"></span></h2>
+        <span class="grow"></span>
+        <button id="fillAll" title="Điền ca mặc định cho các ngày làm việc còn trống của tất cả nhân viên">⚡ Điền ca mặc định (tháng)</button>
+      </div>
+      <div class="scroll" style="max-height:60vh"><table class="grid" id="grid"></table></div>
+      <div class="legend">
+        <span><i style="background:#f1f5f9"></i>Ngày nghỉ tuần</span>
+        <span><i style="background:#fee2e2"></i>Ngày lễ</span>
+        <span><b class="ot" style="color:#c2410c">+2</b> giờ OT</span>
+        <span><b style="color:#6d28d9">🌙</b> có giờ đêm</span>
+        <span><b style="color:#0369a1">P</b> phép · <b style="color:#0369a1">Ô</b> ốm · <b style="color:#be123c">KL</b> không lương · <b style="color:#be123c">V</b> vắng</span>
+        <span>Bấm vào ô để chấm công / sửa.</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="bar" style="margin-bottom:8px">
+        <h2 style="margin:0">Tổng hợp giờ công <span id="mLabel2"></span></h2>
+        <span class="grow"></span>
+        <button id="exportCsv">⬇ Xuất Excel (CSV)</button>
+      </div>
+      <div class="scroll"><table id="summary"></table></div>
+      <p class="muted" id="formulaNote" style="margin:8px 0 0"></p>
+    </div>
+  </section>
+
+  <!-- NHÂN VIÊN -->
+  <section id="tab-emps" class="hidden">
+    <div class="card">
+      <h2>Thêm nhân viên</h2>
+      <div class="row">
+        <label>Mã NV<input id="eCode" placeholder="NV001" style="width:110px"></label>
+        <label>Họ tên<input id="eName" placeholder="Nguyễn Văn A" style="width:220px"></label>
+        <label>Bộ phận<input id="eDept" placeholder="Sản xuất" style="width:160px"></label>
+        <button class="primary" id="addEmp">+ Thêm</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Danh sách nhân viên</h2>
+      <div class="scroll"><table id="empTable"></table></div>
+      <p class="muted">Nhân viên "Nghỉ việc" sẽ không hiện trong bảng chấm công (dữ liệu cũ vẫn giữ).</p>
+    </div>
+  </section>
+
+  <!-- CẤU HÌNH -->
+  <section id="tab-config" class="hidden">
+    <div class="card">
+      <h2>Hệ số giờ làm việc</h2>
+      <table class="coef" style="width:auto">
+        <thead><tr><th class="l">Loại ngày</th><th>Giờ thường</th><th>Giờ OT</th></tr></thead>
+        <tbody>
+          <tr><td class="l">Ngày thường</td><td><input type="number" step="0.05" id="c_nm_reg"></td><td><input type="number" step="0.05" id="c_nm_ot"></td></tr>
+          <tr><td class="l">Ngày nghỉ hằng tuần</td><td><input type="number" step="0.05" id="c_we_reg"></td><td><input type="number" step="0.05" id="c_we_ot"></td></tr>
+          <tr><td class="l">Ngày lễ, Tết</td><td><input type="number" step="0.05" id="c_ho_reg"></td><td><input type="number" step="0.05" id="c_ho_ot"></td></tr>
+          <tr><td class="l">Ca đêm – cộng thêm cho giờ làm ban đêm</td><td><input type="number" step="0.05" id="c_night"></td><td><input type="number" step="0.05" id="c_night_ot"></td></tr>
+        </tbody>
+      </table>
+      <p class="muted">Giờ công quy đổi = Σ (giờ × hệ số loại ngày) + Σ (giờ đêm × hệ số cộng thêm ca đêm). Mặc định theo Bộ luật Lao động: OT ngày thường 150%, ngày nghỉ tuần 200%, ngày lễ 300%, làm đêm +30%, OT ban đêm thêm +20%.</p>
+    </div>
+    <div class="card">
+      <h2>Giờ làm & ca mặc định</h2>
+      <div class="row">
+        <label>Giờ chuẩn/ngày<input type="number" step="0.5" id="stdHours"></label>
+        <label>Ca mặc định – vào<input type="time" id="defIn"></label>
+        <label>Ca mặc định – ra<input type="time" id="defOut"></label>
+        <label>Nghỉ giữa ca (phút)<input type="number" id="defBrk"></label>
+        <label>Giờ đêm từ<input type="time" id="nightStart"></label>
+        <label>đến<input type="time" id="nightEnd"></label>
+      </div>
+      <div class="row" id="restDays"></div>
+      <label style="font-size:13px"><input type="checkbox" id="paidHoliday"> Ngày lễ không đi làm vẫn được tính giờ công hưởng lương (= giờ chuẩn × 1)</label><br>
+      <label style="font-size:13px"><input type="checkbox" id="paidLeave"> Nghỉ phép (P) được tính giờ công hưởng lương (= giờ chuẩn × 1)</label>
+    </div>
+    <div class="card">
+      <h2>Ngày lễ</h2>
+      <div class="row">
+        <label>Ngày<input type="date" id="hDate"></label>
+        <label>Tên ngày lễ<input id="hName" placeholder="Tết Âm lịch" style="width:220px"></label>
+        <button id="addHoliday">+ Thêm</button>
+        <button id="addFixedHolidays" title="Thêm các ngày lễ dương lịch cố định của năm đang xem">+ Lễ dương lịch năm <span id="hYear"></span></button>
+      </div>
+      <div class="scroll"><table id="holidayTable" style="width:auto;min-width:420px"></table></div>
+      <p class="muted">Tết Âm lịch và Giỗ Tổ Hùng Vương đổi ngày mỗi năm nên cần thêm tay.</p>
+    </div>
+    <button class="primary" id="saveConfig">💾 Lưu cấu hình</button>
+  </section>
+</main>
+
+<dialog id="dayDlg">
+  <form method="dialog" class="dlg" id="dayForm">
+    <h3 id="dTitle"></h3>
+    <div class="muted" id="dSub"></div>
+    <div class="row" style="margin-top:12px">
+      <label>Trạng thái
+        <select id="dSt">
+          <option value="">Đi làm</option>
+          <option value="P">Nghỉ phép (P)</option>
+          <option value="O">Nghỉ ốm (Ô)</option>
+          <option value="KL">Nghỉ không lương (KL)</option>
+          <option value="V">Vắng không phép (V)</option>
+        </select>
+      </label>
+      <label>Giờ vào<input type="time" id="dIn"></label>
+      <label>Giờ ra<input type="time" id="dOut"></label>
+      <label>Nghỉ giữa ca (phút)<input type="number" id="dBrk" min="0"></label>
+    </div>
+    <label style="display:flex;flex-direction:column;gap:3px;font-size:12px;color:#475569;font-weight:600">Ghi chú<input id="dNote"></label>
+    <div class="preview" id="dPrev"></div>
+    <div class="actions">
+      <button type="button" class="danger" id="dDel">Xóa</button>
+      <span style="flex:1"></span>
+      <button type="button" id="dDefault">Ca mặc định</button>
+      <button type="button" id="dCancel">Hủy</button>
+      <button type="button" id="dSaveNext">Lưu &amp; ngày sau</button>
+      <button type="submit" class="primary" id="dSave">Lưu</button>
+    </div>
+  </form>
+</dialog>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { db } from './membership.js';
+import { collection, doc, getDoc, getDocs, setDoc, updateDoc, addDoc, deleteField, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const r2 = n => Math.round(n * 100) / 100;
+const fmt = n => n ? String(r2(n)).replace('.', ',') : '';
+const fmt0 = n => String(r2(n || 0)).replace('.', ',');
+const WD = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+
+const DEFAULT_CONFIG = {
+  coef: { nm_reg: 1, nm_ot: 1.5, we_reg: 2, we_ot: 2, ho_reg: 3, ho_ot: 3, night: 0.3, night_ot: 0.2 },
+  stdHours: 8, defIn: '08:00', defOut: '17:00', defBrk: 60, nightStart: '22:00', nightEnd: '06:00',
+  restDays: [0], paidHoliday: true, paidLeave: true, holidays: []
+};
+let cfg = structuredClone(DEFAULT_CONFIG);
+let emps = [];            // [{ id, code, name, dept, active }]
+let monthData = {};       // { empId: { "01": rec } }
+let curMonth = '';
+let editCtx = null;       // { empId, day }
+
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 2200); }
+const holidayMap = () => Object.fromEntries((cfg.holidays || []).map(h => [h.date, h.name]));
+const daysInMonth = m => { const [y, mo] = m.split('-').map(Number); return new Date(y, mo, 0).getDate(); };
+function dayType(dateStr) {
+  if (holidayMap()[dateStr] !== undefined) return 'ho';
+  return (cfg.restDays || []).includes(new Date(dateStr + 'T00:00:00').getDay()) ? 'we' : 'nm';
+}
+const toMin = t => { if (!t) return null; const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+
+// Giao của [a,b] với khung giờ đêm (khung có thể qua nửa đêm), tính bằng phút
+function nightOverlap(a, b) {
+  let ns = toMin(cfg.nightStart), ne = toMin(cfg.nightEnd);
+  if (ns === null || ne === null || ns === ne) return 0;
+  if (ne <= ns) ne += 1440;
+  let tot = 0;
+  for (const off of [-1440, 0, 1440]) tot += Math.max(0, Math.min(b, ne + off) - Math.max(a, ns + off));
+  return tot;
+}
+
+// Tính 1 ngày: giờ thường, OT, giờ đêm (thường/OT), giờ hưởng lương khi nghỉ
+function calcDay(rec, dateStr) {
+  const type = dayType(dateStr);
+  const r = { type, reg: 0, ot: 0, nReg: 0, nOt: 0, worked: false, paid: 0, st: rec ? rec.st || '' : '' };
+  if (rec && !rec.st && rec.in && rec.out) {
+    const a = toMin(rec.in); let b = toMin(rec.out);
+    if (b <= a) b += 1440;                        // ca qua đêm
+    const worked = Math.max(0, (b - a - (Number(rec.brk) || 0))) / 60;
+    const std = Number(cfg.stdHours) || 8;
+    r.worked = worked > 0;
+    r.reg = Math.min(worked, std);
+    r.ot = Math.max(0, worked - std);
+    const nightAll = Math.min(nightOverlap(a, b) / 60, worked);
+    r.nOt = Math.min(nightOverlap(b - r.ot * 60, b) / 60, r.ot);   // OT là phần cuối ca
+    r.nReg = Math.max(0, nightAll - r.nOt);
+  }
+  const std = Number(cfg.stdHours) || 8;
+  if (!r.worked && type === 'ho' && cfg.paidHoliday && (!rec || !rec.st || rec.st === 'P')) r.paid = std;
+  else if (rec && rec.st === 'P' && cfg.paidLeave && type === 'nm') r.paid = std;
+  return r;
+}
+function conv(d) {
+  const c = cfg.coef;
+  return d.reg * c[d.type + '_reg'] + d.ot * c[d.type + '_ot'] + d.nReg * c.night + d.nOt * (c.night + c.night_ot) + d.paid;
+}
+function summarize(empId) {
+  const s = { days: 0, reg: 0, ot: 0, night: 0, weH: 0, hoH: 0, hoDays: 0, hoPaid: 0, leave: 0, sick: 0, unpaid: 0, paidH: 0, conv: 0 };
+  const recs = monthData[empId] || {};
+  const n = daysInMonth(curMonth);
+  for (let d = 1; d <= n; d++) {
+    const ds = `${curMonth}-${pad(d)}`, rec = recs[pad(d)];
+    const x = calcDay(rec, ds);
+    if (x.worked) s.days++;
+    s.reg += x.reg; s.ot += x.ot; s.night += x.nReg + x.nOt;
+    if (x.type === 'we') s.weH += x.reg + x.ot;
+    if (x.type === 'ho') { s.hoH += x.reg + x.ot; if (x.worked) s.hoDays++; else if (x.paid) s.hoPaid++; }
+    if (x.st === 'P') s.leave++;
+    if (x.st === 'O') s.sick++;
+    if (x.st === 'KL' || x.st === 'V') s.unpaid++;
+    s.paidH += x.paid;
+    s.conv += conv(x);
+  }
+  return s;
+}
+
+// ===== FIRESTORE =====
+async function loadConfig() {
+  const snap = await getDoc(doc(db, 'chamcong_config', 'main'));
+  if (snap.exists()) { const d = snap.data(); cfg = { ...structuredClone(DEFAULT_CONFIG), ...d, coef: { ...DEFAULT_CONFIG.coef, ...(d.coef || {}) } }; }
+}
+async function loadEmps() {
+  const snap = await getDocs(collection(db, 'chamcong_employees'));
+  emps = snap.docs.map(d => ({ id: d.id, active: true, ...d.data() })).sort((a, b) => (a.code || '').localeCompare(b.code || '', 'vi', { numeric: true }));
+}
+async function loadMonth() {
+  const snap = await getDoc(doc(db, 'chamcong_months', curMonth));
+  monthData = snap.exists() ? (snap.data().days || {}) : {};
+}
+async function saveDay(empId, day, rec) {
+  const ref = doc(db, 'chamcong_months', curMonth);
+  const path = `days.${empId}.${day}`;
+  try { await updateDoc(ref, { [path]: rec ?? deleteField(), updatedAt: serverTimestamp() }); }
+  catch (e) {
+    if (e.code !== 'not-found' || !rec) throw e;
+    await setDoc(ref, { month: curMonth, days: { [empId]: { [day]: rec } }, updatedAt: serverTimestamp() }, { merge: true });
+  }
+  monthData[empId] = monthData[empId] || {};
+  if (rec) monthData[empId][day] = rec; else delete monthData[empId][day];
+}
+
+// ===== RENDER =====
+const activeEmps = () => emps.filter(e => e.active !== false);
+function cellHtml(rec, ds) {
+  if (!rec) return '';
+  if (rec.st) return `<span class="${rec.st === 'P' || rec.st === 'O' ? 'lv' : 'ab'}">${rec.st === 'O' ? 'Ô' : rec.st}</span>`;
+  const x = calcDay(rec, ds);
+  return `${fmt(x.reg) || '0'}${x.ot ? `<span class="ot">+${fmt(x.ot)}</span>` : ''}${x.nReg + x.nOt ? '<span class="nt">🌙</span>' : ''}`;
+}
+function renderGrid() {
+  const n = daysInMonth(curMonth), hm = holidayMap();
+  let h = '<thead><tr><th class="sticky l">Nhân viên</th>';
+  for (let d = 1; d <= n; d++) {
+    const ds = `${curMonth}-${pad(d)}`, t = dayType(ds);
+    h += `<th class="${t}" title="${esc(hm[ds] || '')}">${d}<br><span style="font-weight:400">${WD[new Date(ds + 'T00:00:00').getDay()]}</span></th>`;
+  }
+  h += '<th>Giờ</th><th>OT</th></tr></thead><tbody>';
+  const list = activeEmps();
+  for (const e of list) {
+    const recs = monthData[e.id] || {}, s = summarize(e.id);
+    h += `<tr><td class="sticky l"><b>${esc(e.code)}</b> ${esc(e.name)}</td>`;
+    for (let d = 1; d <= n; d++) {
+      const ds = `${curMonth}-${pad(d)}`;
+      h += `<td class="c ${dayType(ds)}" data-emp="${e.id}" data-day="${pad(d)}" title="${esc(recs[pad(d)]?.note || '')}">${cellHtml(recs[pad(d)], ds)}</td>`;
+    }
+    h += `<td><b>${fmt0(s.reg)}</b></td><td class="ot">${fmt(s.ot)}</td></tr>`;
+  }
+  if (!list.length) h += `<tr><td colspan="${n + 3}" class="muted" style="padding:20px">Chưa có nhân viên. Thêm ở tab "Nhân viên".</td></tr>`;
+  $('grid').innerHTML = h + '</tbody>';
+}
+function renderSummary() {
+  const list = activeEmps();
+  const rows = list.map(e => ({ e, s: summarize(e.id) }));
+  const T = rows.reduce((t, { s }) => { for (const k in s) t[k] = (t[k] || 0) + s[k]; return t; }, {});
+  const cols = [['days', 'Ngày đi làm'], ['reg', 'Giờ thường'], ['ot', 'Giờ OT'], ['night', 'Giờ đêm'], ['weH', 'Giờ làm ngày nghỉ tuần'],
+    ['hoH', 'Giờ làm ngày lễ'], ['hoDays', 'Ngày lễ đi làm'], ['hoPaid', 'Ngày lễ nghỉ hưởng lương'], ['leave', 'Nghỉ phép'], ['sick', 'Nghỉ ốm'], ['unpaid', 'Nghỉ KL / vắng'], ['paidH', 'Giờ hưởng lương khi nghỉ'], ['conv', 'Tổng giờ công quy đổi']];
+  let h = `<thead><tr><th class="l">Mã</th><th class="l">Họ tên</th><th class="l">Bộ phận</th>${cols.map(c => `<th>${c[1]}</th>`).join('')}</tr></thead><tbody>`;
+  h += rows.map(({ e, s }) => `<tr><td class="l">${esc(e.code)}</td><td class="l">${esc(e.name)}</td><td class="l">${esc(e.dept)}</td>${cols.map(c => `<td${c[0] === 'conv' ? ' style="font-weight:700;color:#4338ca"' : ''}>${fmt(s[c[0]])}</td>`).join('')}</tr>`).join('');
+  h += `</tbody><tfoot><tr><td colspan="3" class="l">Tổng (${rows.length} NV)</td>${cols.map(c => `<td>${fmt(T[c[0]])}</td>`).join('')}</tr></tfoot>`;
+  $('summary').innerHTML = h;
+  const hm = holidayMap(), n = daysInMonth(curMonth);
+  let hoInMonth = 0, workDays = 0;
+  for (let d = 1; d <= n; d++) { const t = dayType(`${curMonth}-${pad(d)}`); if (t === 'ho') hoInMonth++; if (t === 'nm') workDays++; }
+  $('kpis').innerHTML = [
+    ['Nhân viên', list.length], ['Ngày làm việc trong tháng', workDays], ['Ngày lễ trong tháng', hoInMonth],
+    ['Tổng giờ thường', fmt0(T.reg)], ['Tổng giờ OT', fmt0(T.ot)], ['Tổng giờ đêm', fmt0(T.night)], ['Tổng giờ công quy đổi', fmt0(T.conv)]
+  ].map(([k, v]) => `<div class="kpi"><span>${k}</span><b>${v ?? 0}</b></div>`).join('');
+  const c = cfg.coef;
+  $('formulaNote').textContent = `Hệ số đang dùng – ngày thường ${c.nm_reg} / OT ${c.nm_ot}; nghỉ tuần ${c.we_reg} / OT ${c.we_ot}; lễ ${c.ho_reg} / OT ${c.ho_ot}; ca đêm +${c.night}, OT đêm +${r2(c.night + c.night_ot)}. Giờ chuẩn ${cfg.stdHours}h/ngày, giờ đêm ${cfg.nightStart}–${cfg.nightEnd}.`;
+  const lbl = curMonth.split('-').reverse().join('/');
+  $('mLabel').textContent = $('mLabel2').textContent = 'tháng ' + lbl;
+}
+function renderEmps() {
+  $('empTable').innerHTML = '<thead><tr><th class="l">Mã NV</th><th class="l">Họ tên</th><th class="l">Bộ phận</th><th>Trạng thái</th><th></th></tr></thead><tbody>' +
+    emps.map(e => `<tr data-id="${e.id}">
+      <td class="l"><input data-k="code" value="${esc(e.code)}" style="width:100px"></td>
+      <td class="l"><input data-k="name" value="${esc(e.name)}" style="width:220px"></td>
+      <td class="l"><input data-k="dept" value="${esc(e.dept)}" style="width:150px"></td>
+      <td><select data-k="active"><option value="1"${e.active !== false ? ' selected' : ''}>Đang làm</option><option value="0"${e.active === false ? ' selected' : ''}>Nghỉ việc</option></select></td>
+      <td><button data-save>Lưu</button></td></tr>`).join('') +
+    (emps.length ? '' : '<tr><td colspan="5" class="muted">Chưa có nhân viên</td></tr>') + '</tbody>';
+}
+function renderConfig() {
+  for (const k in cfg.coef) { const el = $('c_' + k); if (el) el.value = cfg.coef[k]; }
+  ['stdHours', 'defIn', 'defOut', 'defBrk', 'nightStart', 'nightEnd'].forEach(k => $(k).value = cfg[k]);
+  $('paidHoliday').checked = !!cfg.paidHoliday; $('paidLeave').checked = !!cfg.paidLeave;
+  $('restDays').innerHTML = '<span style="font-size:12px;font-weight:600;color:#475569">Ngày nghỉ hằng tuần:</span>' +
+    [1, 2, 3, 4, 5, 6, 0].map(d => `<label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" value="${d}" ${cfg.restDays.includes(d) ? 'checked' : ''}>${WD[d]}</label>`).join('');
+  $('hYear').textContent = curMonth.slice(0, 4);
+  renderHolidays();
+}
+function renderHolidays() {
+  const list = [...(cfg.holidays || [])].sort((a, b) => a.date.localeCompare(b.date));
+  $('holidayTable').innerHTML = '<thead><tr><th class="l">Ngày</th><th class="l">Thứ</th><th class="l">Tên</th><th></th></tr></thead><tbody>' +
+    list.map(h => `<tr><td class="l">${h.date.split('-').reverse().join('/')}</td><td class="l">${WD[new Date(h.date + 'T00:00:00').getDay()]}</td><td class="l">${esc(h.name)}</td><td><button class="danger" data-del-h="${h.date}">Xóa</button></td></tr>`).join('') +
+    (list.length ? '' : '<tr><td colspan="4" class="muted">Chưa có ngày lễ</td></tr>') + '</tbody>';
+}
+function renderAll() { renderGrid(); renderSummary(); }
+
+// ===== CHẤM CÔNG 1 NGÀY =====
+function openDay(empId, day) {
+  editCtx = { empId, day };
+  const e = emps.find(x => x.id === empId), ds = `${curMonth}-${day}`, rec = (monthData[empId] || {})[day];
+  const t = dayType(ds), hn = holidayMap()[ds];
+  $('dTitle').textContent = `${e.code ? e.code + ' – ' : ''}${e.name}`;
+  $('dSub').innerHTML = `${WD[new Date(ds + 'T00:00:00').getDay()]}, ${ds.split('-').reverse().join('/')} <span class="pill ${t}">${t === 'ho' ? 'Ngày lễ' + (hn ? ': ' + esc(hn) : '') : t === 'we' ? 'Ngày nghỉ tuần' : 'Ngày thường'}</span>`;
+  $('dSt').value = rec?.st || '';
+  $('dIn').value = rec?.in || ''; $('dOut').value = rec?.out || '';
+  $('dBrk').value = rec ? (rec.brk ?? 0) : cfg.defBrk;
+  $('dNote').value = rec?.note || '';
+  updatePreview();
+  if (!$('dayDlg').open) $('dayDlg').showModal();
+  $('dIn').focus();
+}
+function formRec() {
+  const st = $('dSt').value, rec = { st, in: st ? '' : $('dIn').value, out: st ? '' : $('dOut').value, brk: Number($('dBrk').value) || 0, note: $('dNote').value.trim() };
+  return (!rec.st && !rec.in && !rec.out && !rec.note) ? null : rec;
+}
+function updatePreview() {
+  const st = $('dSt').value;
+  ['dIn', 'dOut', 'dBrk'].forEach(id => $(id).disabled = !!st);
+  const rec = formRec();
+  if (!rec) { $('dPrev').textContent = 'Chưa chấm công.'; return; }
+  const x = calcDay(rec, `${curMonth}-${editCtx.day}`);
+  $('dPrev').innerHTML = `Giờ thường <b>${fmt0(x.reg)}</b> · OT <b>${fmt0(x.ot)}</b> · Giờ đêm <b>${fmt0(x.nReg + x.nOt)}</b>${x.paid ? ` · Hưởng lương khi nghỉ <b>${fmt0(x.paid)}</b>` : ''} → Giờ công quy đổi <b>${fmt0(conv(x))}</b>`;
+}
+async function saveCurrent(next) {
+  try {
+    await saveDay(editCtx.empId, editCtx.day, formRec());
+    renderAll();
+    const n = daysInMonth(curMonth), d = Number(editCtx.day);
+    if (next && d < n) openDay(editCtx.empId, pad(d + 1)); else $('dayDlg').close();
+    toast('Đã lưu');
+  } catch (e) { console.error(e); alert('Lưu không được: ' + e.message); }
+}
+
+// ===== SỰ KIỆN =====
+$('tabs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-tab]'); if (!b) return;
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+  ['month', 'emps', 'config'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
+  if (b.dataset.tab === 'config') renderConfig();
+});
+async function setMonth(m) {
+  curMonth = m; $('month').value = m;
+  try { localStorage.setItem('chamcong_month', m); } catch (e) {}
+  await loadMonth(); renderAll(); $('hYear').textContent = m.slice(0, 4);
+}
+const shiftMonth = k => { const [y, mo] = curMonth.split('-').map(Number); const d = new Date(y, mo - 1 + k, 1); setMonth(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`); };
+$('prevM').onclick = () => shiftMonth(-1);
+$('nextM').onclick = () => shiftMonth(1);
+$('month').onchange = e => e.target.value && setMonth(e.target.value);
+
+$('grid').addEventListener('click', e => { const td = e.target.closest('td.c'); if (td) openDay(td.dataset.emp, td.dataset.day); });
+['dSt', 'dIn', 'dOut', 'dBrk'].forEach(id => $(id).addEventListener('input', updatePreview));
+$('dDefault').onclick = () => { $('dSt').value = ''; $('dIn').value = cfg.defIn; $('dOut').value = cfg.defOut; $('dBrk').value = cfg.defBrk; updatePreview(); };
+$('dCancel').onclick = () => $('dayDlg').close();
+$('dDel').onclick = async () => { $('dSt').value = ''; $('dIn').value = $('dOut').value = $('dNote').value = ''; await saveCurrent(false); };
+$('dSaveNext').onclick = () => saveCurrent(true);
+$('dayForm').addEventListener('submit', e => { e.preventDefault(); saveCurrent(false); });
+
+$('fillAll').onclick = async () => {
+  const list = activeEmps(); if (!list.length) return;
+  if (!confirm(`Điền ca mặc định ${cfg.defIn}–${cfg.defOut} cho mọi ngày làm việc (không phải ngày nghỉ tuần / lễ) còn trống của ${list.length} nhân viên trong tháng ${curMonth}?`)) return;
+  const patch = {}; let cnt = 0;
+  for (const e of list) for (let d = 1; d <= daysInMonth(curMonth); d++) {
+    const day = pad(d);
+    if (dayType(`${curMonth}-${day}`) !== 'nm' || (monthData[e.id] || {})[day]) continue;
+    const rec = { st: '', in: cfg.defIn, out: cfg.defOut, brk: Number(cfg.defBrk) || 0, note: '' };
+    patch[`days.${e.id}.${day}`] = rec; (monthData[e.id] = monthData[e.id] || {})[day] = rec; cnt++;
+  }
+  if (!cnt) return toast('Không còn ngày trống');
+  try {
+    const ref = doc(db, 'chamcong_months', curMonth);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) await setDoc(ref, { month: curMonth, days: {} });
+    await updateDoc(ref, { ...patch, updatedAt: serverTimestamp() });
+    renderAll(); toast(`Đã điền ${cnt} ngày công`);
+  } catch (e) { console.error(e); alert('Lưu không được: ' + e.message); await loadMonth(); renderAll(); }
+};
+
+$('exportCsv').onclick = () => {
+  const rows = [...$('summary').querySelectorAll('tr')].map(tr => [...tr.children].map(td => `"${td.textContent.replace(/"/g, '""')}"`).join(';'));
+  const blob = new Blob(['﻿' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `cham-cong-${curMonth}.csv`; a.click();
+};
+
+$('addEmp').onclick = async () => {
+  const code = $('eCode').value.trim(), name = $('eName').value.trim(), dept = $('eDept').value.trim();
+  if (!name) return alert('Nhập họ tên');
+  if (code && emps.some(e => e.code === code)) return alert('Mã NV đã tồn tại');
+  try {
+    await addDoc(collection(db, 'chamcong_employees'), { code, name, dept, active: true, createdAt: serverTimestamp() });
+    $('eCode').value = $('eName').value = $('eDept').value = '';
+    await loadEmps(); renderEmps(); renderAll(); toast('Đã thêm nhân viên');
+  } catch (e) { alert('Lỗi: ' + e.message); }
+};
+$('empTable').addEventListener('click', async e => {
+  if (!e.target.matches('[data-save]')) return;
+  const tr = e.target.closest('tr'), id = tr.dataset.id, v = k => tr.querySelector(`[data-k="${k}"]`).value.trim();
+  try {
+    await setDoc(doc(db, 'chamcong_employees', id), { code: v('code'), name: v('name'), dept: v('dept'), active: v('active') === '1', updatedAt: serverTimestamp() }, { merge: true });
+    await loadEmps(); renderEmps(); renderAll(); toast('Đã lưu');
+  } catch (err) { alert('Lỗi: ' + err.message); }
+});
+
+$('addHoliday').onclick = () => {
+  const date = $('hDate').value, name = $('hName').value.trim() || 'Ngày lễ';
+  if (!date) return alert('Chọn ngày');
+  cfg.holidays = (cfg.holidays || []).filter(h => h.date !== date).concat({ date, name });
+  $('hName').value = ''; renderHolidays();
+};
+$('addFixedHolidays').onclick = () => {
+  const y = curMonth.slice(0, 4);
+  [['01-01', 'Tết Dương lịch'], ['04-30', 'Ngày Chiến thắng'], ['05-01', 'Quốc tế Lao động'], ['09-01', 'Quốc khánh (nghỉ liền kề)'], ['09-02', 'Quốc khánh']]
+    .forEach(([md, name]) => { const date = `${y}-${md}`; if (!cfg.holidays.some(h => h.date === date)) cfg.holidays.push({ date, name }); });
+  renderHolidays(); toast('Đã thêm – nhớ bấm Lưu cấu hình');
+};
+$('holidayTable').addEventListener('click', e => {
+  const d = e.target.dataset.delH; if (!d) return;
+  cfg.holidays = cfg.holidays.filter(h => h.date !== d); renderHolidays();
+});
+$('saveConfig').onclick = async () => {
+  for (const k in cfg.coef) { const v = parseFloat($('c_' + k).value); cfg.coef[k] = isNaN(v) ? DEFAULT_CONFIG.coef[k] : v; }
+  cfg.stdHours = parseFloat($('stdHours').value) || 8;
+  ['defIn', 'defOut', 'nightStart', 'nightEnd'].forEach(k => cfg[k] = $(k).value || DEFAULT_CONFIG[k]);
+  cfg.defBrk = Number($('defBrk').value) || 0;
+  cfg.paidHoliday = $('paidHoliday').checked; cfg.paidLeave = $('paidLeave').checked;
+  cfg.restDays = [...$('restDays').querySelectorAll('input:checked')].map(i => Number(i.value));
+  try {
+    await setDoc(doc(db, 'chamcong_config', 'main'), { ...cfg, updatedAt: serverTimestamp() });
+    renderAll(); toast('Đã lưu cấu hình');
+  } catch (e) { alert('Lỗi: ' + e.message); }
+};
+
+// ===== KHỞI ĐỘNG (sau khi guard.js xác nhận đăng nhập) =====
+async function start() {
+  try {
+    await Promise.all([loadConfig(), loadEmps()]);
+    let m = ''; try { m = localStorage.getItem('chamcong_month') || ''; } catch (e) {}
+    if (!/^\d{4}-\d{2}$/.test(m)) { const d = new Date(); m = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; }
+    renderEmps();
+    await setMonth(m);
+  } catch (e) { console.error(e); alert('Không tải được dữ liệu chấm công: ' + e.message); }
+}
+if (window.userAccess) start(); else document.addEventListener('user-access-ready', start, { once: true });
+</script>
+<script type="module" src="guard.js"></script>
+</body>
+</html>
