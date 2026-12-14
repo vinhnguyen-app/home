@@ -1634,7 +1634,7 @@
                     </div>
                     <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">
                         <span><i class="fa-solid fa-users mr-1"></i>${users} user</span>
-                        ${page ? `<a href="${escapeHtml(page)}" target="_blank" class="text-indigo-600 hover:underline"><i class="fa-solid fa-arrow-up-right-from-square mr-1"></i>${escapeHtml(page)}</a>` : ''}
+                        ${page ? `<a href="${escapeHtml(page)}" target="_blank" rel="opener" class="text-indigo-600 hover:underline"><i class="fa-solid fa-arrow-up-right-from-square mr-1"></i>${escapeHtml(page)}</a>` : ''}
                         ${ok === false ? '<span class="text-rose-600"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Chưa có file trang</span>' : ok ? '<span class="text-emerald-600"><i class="fa-solid fa-check mr-1"></i>Đã có trang</span>' : ''}
                         ${r.saved ? '' : '<span class="text-amber-600">Chưa lưu vào danh mục</span>'}
                     </div>
