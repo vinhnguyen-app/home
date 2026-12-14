@@ -1571,7 +1571,7 @@
         // { apps: [{ code, name, description }] } — code = usercode = tên file pages/<code>.html
         let appCatalog = [];
         // Ứng dụng có sẵn trong repo (luôn hiện trong menu Ứng dụng của Admin, kể cả khi chưa lưu vào settings/apps)
-        const BUILTIN_APPS = [{ code: 'cham-cong', name: 'Chấm công', description: 'Chấm công nhân viên theo tháng: giờ công, OT, ca đêm, ngày lễ, hệ số' }];
+        const BUILTIN_APPS = [{ code: 'cham-cong', name: 'Chấm công', description: 'Bảng chấm công cá nhân theo tháng: giờ công, OT, ca đêm, ngày lễ, hệ số' }];
         const withBuiltinApps = list => [...list, ...BUILTIN_APPS.filter(b => !list.some(a => a.code === b.code))];
         const appInfo = code => appCatalog.find(a => a.code === code);
         const appName = code => (appInfo(code) && appInfo(code).name) || code;
