@@ -1720,11 +1720,21 @@
 
         // --- 2. KHỞI TẠO KHI TẢI TRANG ---
         function getSession() {
-            try { return JSON.parse(sessionStorage.getItem('aurora_session') || 'null'); } catch { return null; }
+            let s = null;
+            try { s = JSON.parse(sessionStorage.getItem('aurora_session') || 'null'); } catch { }
+            if (!s || !s.username) {
+                // mở ở tab mới: lấy phiên dùng chung (còn hạn 12 giờ) - giống pages/membership.js
+                try {
+                    const sh = JSON.parse(localStorage.getItem('aurora_session_shared') || 'null');
+                    if (sh && sh.username && Date.now() - (sh.loginAt || 0) < 12 * 60 * 60 * 1000) { s = sh; sessionStorage.setItem('aurora_session', JSON.stringify(sh)); }
+                } catch { }
+            }
+            return s;
         }
 
         function logoutAdmin() {
             sessionStorage.removeItem('aurora_session');
+            localStorage.removeItem('aurora_session_shared');
             window.location.href = 'index.html';
         }
 
@@ -1740,6 +1750,7 @@
             const data = snap.exists() ? snap.data() : null;
             if (!data || !isTrue(data.isadmin ?? data.isAdmin) || data.status === 'locked') {
                 sessionStorage.removeItem('aurora_session');
+                localStorage.removeItem('aurora_session_shared');
                 alert('Bạn không có quyền truy cập trang quản trị.');
                 window.location.replace('index.html');
                 return false;

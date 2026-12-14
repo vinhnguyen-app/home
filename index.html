@@ -1867,14 +1867,17 @@
       // Chỉ tự vào thẳng các web còn hạn; web hết hạn vẫn hiện (bị khóa) ở trang chọn web
       const usercodes = isAdminUser(u) ? allCodes : allCodes.filter(c => !membershipLocked(u, c));
       try {
-        sessionStorage.setItem('aurora_session', JSON.stringify({
+        const sess = JSON.stringify({
           username,
           usercodes,
           usercode: usercodes.length === 1 ? usercodes[0] : '',
           displayName: u.displayName || username,
           role: u.role || 'User',
           loginAt: Date.now()
-        }));
+        });
+        sessionStorage.setItem('aurora_session', sess);
+        // bản dùng chung giữa các tab: mở ứng dụng ở tab mới vẫn giữ đăng nhập (xem pages/membership.js)
+        localStorage.setItem('aurora_session_shared', sess);
       } catch (e) {}
 
       let target = safeRedirectUrl(u.redirectUrl) || (isAdminUser(u) ? 'admin-page.html' : '');
@@ -2007,7 +2010,7 @@
     });
 
     resetBtn.addEventListener('click', () => {
-      try { sessionStorage.removeItem('aurora_session'); } catch (e) {}
+      try { sessionStorage.removeItem('aurora_session'); localStorage.removeItem('aurora_session_shared'); } catch (e) {}
       userDashboard.classList.remove('active');
       delete document.body.dataset.usercode;
       successScreen.classList.remove('active');

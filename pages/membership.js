@@ -28,16 +28,35 @@ export const DEFAULT_FEATURES = [
   { key: 'ho-tro-uu-tien', name: 'Hỗ trợ ưu tiên', tier: 'premium' }
 ];
 
+// Phiên đăng nhập lưu theo tab (sessionStorage) + 1 bản dùng chung giữa các tab (localStorage, hết hạn sau 12 giờ),
+// để mở ứng dụng ở tab mới (Ctrl+click, link target=_blank) không bị quay về trang đăng nhập.
+const SHARED_KEY = 'aurora_session_shared';
+const SHARED_MAX_AGE = 12 * 60 * 60 * 1000;
+function readShared() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SHARED_KEY) || 'null');
+    if (s && s.username && Date.now() - (s.loginAt || 0) < SHARED_MAX_AGE) return s;
+    localStorage.removeItem(SHARED_KEY);
+  } catch (e) {}
+  return null;
+}
 export function getSession() {
-  try { return JSON.parse(sessionStorage.getItem('aurora_session') || 'null'); } catch (e) { return null; }
+  let s = null;
+  try { s = JSON.parse(sessionStorage.getItem('aurora_session') || 'null'); } catch (e) {}
+  if (!s || !s.username) {
+    s = readShared();
+    if (s) try { sessionStorage.setItem('aurora_session', JSON.stringify(s)); } catch (e) {}
+  }
+  return s;
 }
 export function setSession(patch) {
   const s = { ...(getSession() || {}), ...patch };
   sessionStorage.setItem('aurora_session', JSON.stringify(s));
+  try { localStorage.setItem(SHARED_KEY, JSON.stringify(s)); } catch (e) {}
   return s;
 }
 export function logout() {
-  try { sessionStorage.removeItem('aurora_session'); } catch (e) {}
+  try { sessionStorage.removeItem('aurora_session'); localStorage.removeItem(SHARED_KEY); } catch (e) {}
   window.location.replace(siteUrl('index.html'));
 }
 
