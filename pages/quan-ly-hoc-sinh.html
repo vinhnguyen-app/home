@@ -4264,16 +4264,16 @@ function authOk_(b) {
         // FIREBASE: đăng nhập Google + Firestore (đồng bộ tức thì, mở là có dữ liệu)
         // =====================================================
         const FIREBASE_CONFIG = {
-            apiKey: 'AIzaSyCszH-Yg-FZfRGUDM2p_f85CFeia6Z8S0o',
-            authDomain: 'so-hoc-tap-gia-dinh.firebaseapp.com',
-            projectId: 'so-hoc-tap-gia-dinh',
-            storageBucket: 'so-hoc-tap-gia-dinh.firebasestorage.app',
-            messagingSenderId: '179947364304',
-            appId: '1:179947364304:web:b56dc2a8f8c1662dc1a3d5'
+            apiKey: 'AIzaSyBbcGleQ0z1thJ8Ya0nlr-F2zOeW8IWAuo',
+            authDomain: 'doanvinh-ap.firebaseapp.com',
+            projectId: 'doanvinh-ap',
+            storageBucket: 'doanvinh-ap.firebasestorage.app',
+            messagingSenderId: '278293855243',
+            appId: '1:278293855243:web:0cfad5d9a197ee5ca1db0e'
         };
         const FAMILY_ID = 'gia-dinh';
         const ALLOWED_EMAILS = ['thicckhq@gmail.com'];          // thêm người nhà ở đây VÀ trong Firestore Rules + Code.gs
-        const ONLINE_URL = 'https://more-study.github.io/StudyNotebook/';
+        const ONLINE_URL = 'https://vinhnguyen-app.github.io/home/pages/quan-ly-hoc-sinh.html';
         const FB_MODE = !!FIREBASE_CONFIG && /^https?:$/.test(location.protocol) && typeof firebase !== 'undefined';
 
         let fbDb = null, fbAuth = null, fbUser = null, fbUnsub = null, fbTimer = null, fbBackupTimer = null;
