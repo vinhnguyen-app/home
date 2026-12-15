@@ -1,0 +1,1337 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tách phiếu nhập kho</title>
+<!--
+  Ứng dụng "tach-phieu-nhap-kho" (pages/tach-phieu-nhap-kho.html) trong hệ thống vinhnguyen-app.
+  Đọc file PDF scan nhiều Phiếu nhập kho (Gemini / Claude / nhập tay), tách thành từng file
+  "{Số Invoice} - {Ngày nhập}.pdf". Mọi xử lý PDF chạy ngay trong trình duyệt (pdf.js + pdf-lib),
+  file PDF không tải lên máy chủ nào ngoài việc gửi ảnh trang cho AI khi chọn Gemini/Claude.
+  guard.js kiểm tra đăng nhập + thêm menu Home / Ứng dụng.
+  Key Gemini dùng chung lưu trên Firestore: settings/tach-pnk { geminiKey } (Admin lưu trong Cài đặt của trang).
+  Admin cũng sửa được key này ở trang Admin > Cài đặt hệ thống. Không ghi key trong mã nguồn (repo public).
+  Thứ tự ưu tiên: key riêng của máy (Cài đặt) > key hệ thống (Firestore).
+-->
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; font: 14px "Segoe UI", Inter, system-ui, sans-serif; background: #f1f5f9; color: #0f172a; opacity: 0; transition: opacity .2s; display: flex; flex-direction: column; overflow: hidden; }
+  body.ready { opacity: 1; }
+  header { flex-shrink: 0; z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 18px; background: #fff; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 17px; }
+  .logo { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg,#4f46e5,#0ea5e9); color: #fff; display: grid; place-items: center; font-size: 17px; }
+  .who { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+  .who-name { font-weight: 600; cursor: pointer; }
+  button { border: 1px solid #cbd5e1; background: #fff; color: #0f172a; border-radius: 9px; padding: 7px 12px; font: inherit; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  button:hover:not(:disabled) { background: #f8fafc; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.primary { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+  button.primary:hover:not(:disabled) { background: #4338ca; }
+  button.danger { color: #be123c; border-color: #fecdd3; }
+  button.sm { padding: 4px 9px; font-size: 12px; }
+  main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 14px 18px 0; }
+  .plan-banner { flex-shrink: 0; }
+  .card { background: #fff; border-radius: 14px; box-shadow: 0 2px 10px rgba(15,23,42,.05); }
+  .muted { color: #64748b; font-size: 12px; }
+
+  .src { display: flex; align-items: center; gap: 10px; padding: 10px 12px; flex-wrap: wrap; }
+  .src .lbl { font-size: 12px; font-weight: 700; color: #475569; }
+  .file-chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; min-width: 200px; }
+  .file-chip { display: inline-flex; align-items: center; gap: 6px; background: #eef2ff; color: #3730a3; border-radius: 99px; padding: 4px 6px 4px 11px; font-size: 12px; font-weight: 600; max-width: 340px; }
+  .file-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file-chip small { color: #6366f1; font-weight: 400; flex-shrink: 0; }
+  .file-chip button { border: 0; background: none; padding: 0 4px; color: #6366f1; font-size: 15px; line-height: 1; }
+  .file-chip button:hover { color: #be123c; background: none; }
+  .empty-src { color: #94a3b8; font-size: 13px; }
+
+  .bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 12px 0 0; }
+  .bar .grow { flex: 1; }
+  .vsep { width: 1px; align-self: stretch; background: #e2e8f0; margin: 0 2px; }
+  .chk { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #334155; cursor: pointer; user-select: none; }
+  .chk input { accent-color: #4f46e5; width: 15px; height: 15px; }
+  .mode-chip { border-radius: 99px; padding: 6px 12px; font-size: 12px; }
+  .mode-chip .dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; }
+  .mode-chip .dot.manual { background: #94a3b8; } .mode-chip .dot.claude { background: #f59e0b; }
+  .mode-chip small { color: #94a3b8; font-weight: 400; }
+
+  .kpis { display: flex; gap: 8px; }
+  .kpi { background: #fff; border-radius: 12px; padding: 5px 12px; box-shadow: 0 2px 10px rgba(15,23,42,.05); font-size: 12px; color: #64748b; display: flex; align-items: baseline; gap: 6px; }
+  .kpi b { font-size: 18px; color: #0f172a; font-variant-numeric: tabular-nums; }
+  .kpi.main { background: #4f46e5; color: #e0e7ff; } .kpi.main b { color: #fff; }
+  .kpi.warn { background: #fef3c7; color: #92400e; } .kpi.warn b { color: #92400e; }
+
+  .progress { height: 4px; background: #e2e8f0; border-radius: 99px; margin-top: 10px; overflow: hidden; flex-shrink: 0; }
+  .progress i { display: block; height: 100%; width: 0; background: linear-gradient(90deg,#4f46e5,#0ea5e9); transition: width .2s; }
+
+  .work { flex: 1; min-height: 0; display: grid; grid-template-columns: var(--left,58%) 10px 1fr; margin-top: 10px; }
+  .pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+  .pane-head { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-bottom: 1px solid #e2e8f0; min-height: 44px; }
+  .pane-head h2 { font-size: 14px; margin: 0; white-space: nowrap; }
+  .pane-head .sub { font-size: 12px; color: #64748b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .splitter { cursor: col-resize; position: relative; }
+  .splitter::after { content: ""; position: absolute; left: 4px; top: 30%; bottom: 30%; width: 2px; border-radius: 2px; background: #cbd5e1; }
+  .splitter:hover::after, .splitter.drag::after { background: #4f46e5; top: 0; bottom: 0; }
+
+  .table-scroll { flex: 1; overflow: auto; outline: none; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 13px; }
+  thead th { position: sticky; top: 0; z-index: 2; background: #f8fafc; font-size: 12px; font-weight: 700; color: #334155; text-align: left; padding: 7px 9px; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+  tbody td { padding: 5px 9px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; height: 32px; }
+  tbody tr:hover td { background: #f8fafc; }
+  tbody tr.sub td { color: #94a3b8; }
+  tbody tr.low td { background: #fffbeb; }
+  tbody tr.low td:first-child { box-shadow: inset 3px 0 #f59e0b; }
+  tbody tr.sel td { background: #eef2ff !important; color: #0f172a; }
+  tbody tr.sel td:first-child { box-shadow: inset 3px 0 #4f46e5; }
+  tbody tr.grp-start td { border-top: 1px solid #e2e8f0; }
+  td.ed { cursor: text; }
+  td.ed:hover { outline: 1px dashed #a5b4fc; outline-offset: -3px; border-radius: 6px; }
+  td.mono { font-family: Consolas, "Cascadia Mono", monospace; }
+  td.num { text-align: right; }
+  td.editing { padding: 2px 3px; overflow: visible; }
+  td.editing input { width: 100%; min-width: 90px; border: 1px solid #4f46e5; border-radius: 7px; padding: 4px 7px; font: 13px Consolas, monospace; outline: none; box-shadow: 0 0 0 3px rgba(79,70,229,.15); }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; background: #e0e7ff; color: #3730a3; }
+  .pill.cont { background: #f1f5f9; color: #64748b; } .pill.blank { background: #f1f5f9; color: #94a3b8; }
+  .pill.low { background: #fef3c7; color: #92400e; }
+  .empty-table { padding: 48px 20px; text-align: center; color: #64748b; line-height: 1.7; }
+  .empty-table b { display: block; font-size: 17px; color: #0f172a; margin-bottom: 4px; }
+  .hint { padding: 7px 12px; border-top: 1px solid #f1f5f9; font-size: 12px; color: #64748b; line-height: 1.5; }
+  .hint kbd { font: 11px Consolas, monospace; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 5px; padding: 0 4px; }
+
+  .prev-tools { margin-left: auto; display: flex; gap: 4px; flex-shrink: 0; align-items: center; }
+  .prev-tools button { padding: 3px 9px; font-size: 13px; border-radius: 8px; }
+  .prev-tools .zl { font-size: 12px; color: #64748b; min-width: 42px; text-align: center; font-variant-numeric: tabular-nums; }
+  .prev-body { flex: 1; overflow: auto; background: #e2e8f0; display: flex; justify-content: center; align-items: flex-start; padding: 12px; }
+  .prev-body canvas { background: #fff; border-radius: 4px; box-shadow: 0 6px 20px rgba(15,23,42,.18); display: block; }
+  .prev-empty { margin: auto; color: #64748b; text-align: center; }
+
+  .logbox { margin-top: 10px; flex-shrink: 0; }
+  .logbox .pane-head { cursor: pointer; min-height: 36px; padding: 6px 12px; }
+  .log { height: 86px; overflow: auto; padding: 6px 12px 8px; font: 12px/1.55 "Segoe UI", system-ui, sans-serif; color: #334155; white-space: pre-wrap; }
+  .logbox.closed .log { display: none; } .logbox.closed .pane-head { border-bottom: 0; }
+  .log .err { color: #be123c; } .log .warn { color: #b45309; } .log .ok { color: #4338ca; }
+  .status { display: flex; align-items: center; gap: 8px; padding: 7px 2px 9px; font-size: 12px; color: #64748b; flex-shrink: 0; }
+  .status .dot { width: 7px; height: 7px; border-radius: 50%; background: #10b981; }
+  .status .dot.busy { background: #f59e0b; animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+
+  .mask { position: fixed; inset: 0; background: rgba(15,23,42,.45); display: none; align-items: center; justify-content: center; z-index: 900; padding: 20px; }
+  .mask.show { display: flex; }
+  .modal { background: #fff; border-radius: 16px; width: min(600px,100%); max-height: 92vh; display: flex; flex-direction: column; box-shadow: 0 20px 50px rgba(15,23,42,.3); overflow: hidden; }
+  .modal-head { padding: 16px 20px 10px; flex-shrink: 0; }
+  .eyebrow { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #94a3b8; margin: 0; }
+  .modal-head h2 { font-size: 18px; margin: 3px 0 0; }
+  .modal > .modal-body { padding: 6px 20px 14px; display: grid; gap: 12px; overflow: auto; min-height: 0; }
+  .modal-foot { padding: 12px 20px 16px; display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid #f1f5f9; flex-shrink: 0; }
+  .field { display: grid; gap: 5px; font-size: 12px; font-weight: 600; color: #475569; }
+  .field input[type=text], .field input[type=password] { font: 13px Consolas, monospace; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 9px; width: 100%; color: #0f172a; }
+  .field input:focus { outline: none; border-color: #4f46e5; box-shadow: 0 0 0 3px rgba(79,70,229,.15); }
+  .field .row { display: flex; gap: 6px; }
+  .field .note { font-size: 12px; font-weight: 400; color: #64748b; line-height: 1.5; }
+  .field a { color: #4f46e5; }
+  .prov { display: grid; gap: 6px; }
+  .prov label { display: grid; grid-template-columns: 18px 1fr; gap: 2px 8px; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 12px; cursor: pointer; }
+  .prov label:has(input:checked) { border-color: #4f46e5; background: #eef2ff; }
+  .prov input { accent-color: #4f46e5; margin-top: 3px; }
+  .prov b { font-size: 13px; color: #0f172a; }
+  .prov small { grid-column: 2; font-size: 12px; color: #64748b; line-height: 1.5; }
+  .cloud { background: #eef2ff; border-radius: 10px; padding: 9px 11px; }
+  .dirline { display: flex; align-items: center; gap: 8px; border: 1px solid #e2e8f0; border-radius: 10px; padding: 5px 5px 5px 11px; }
+  .dirline span { flex: 1; font-size: 13px; font-weight: 400; color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dirline span.none { color: #94a3b8; font-style: italic; }
+  .sect { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #94a3b8; border-top: 1px solid #f1f5f9; padding-top: 10px; }
+  .dlg-msg { font-size: 14px; line-height: 1.6; color: #334155; white-space: pre-wrap; }
+  .pick-list { display: grid; gap: 4px; max-height: 50vh; overflow: auto; }
+  .pick-list label { display: flex; align-items: center; gap: 9px; border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px 10px; font-size: 13px; cursor: pointer; }
+  .pick-list label small { margin-left: auto; color: #94a3b8; }
+  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(8px); background: #0f172a; color: #fff; padding: 9px 16px; border-radius: 10px; font-size: 13px; z-index: 999; opacity: 0; transition: .2s; pointer-events: none; }
+  .toast.show { opacity: 1; transform: translateX(-50%); }
+  @media (max-width: 900px) { body { overflow: auto; } .work { grid-template-columns: 1fr; } .splitter { display: none; } .pane { min-height: 420px; margin-bottom: 10px; } }
+</style>
+</head>
+<body data-usercode="tach-phieu-nhap-kho">
+<header>
+  <div class="brand"><span class="logo">✂</span><span>Tách phiếu nhập kho</span></div>
+  <div class="who" data-web-switcher><span class="who-name" data-user-name>…</span><button type="button" data-logout>Đăng xuất</button></div>
+</header>
+
+<main>
+  <div class="card src">
+    <span class="lbl">📄 File PDF</span>
+    <div class="file-chips" id="fileChips"><span class="empty-src">Chưa chọn file nào</span></div>
+    <button id="btnPick">Chọn file PDF...</button>
+    <button id="btnScan">📁 Quét thư mục PDF</button>
+    <input type="file" id="pdfInput" accept="application/pdf,.pdf" multiple hidden>
+    <input type="file" id="csvInput" accept=".csv,text/csv" hidden>
+  </div>
+
+  <div class="bar">
+    <button class="primary" id="btnExtract">▶ <span id="extractLbl">1. Đọc dữ liệu</span></button>
+    <button class="danger" id="btnStop" disabled>■ Dừng</button>
+    <button class="primary" id="btnSplit" disabled>✂ 2. Tách file PDF</button>
+    <span class="vsep"></span>
+    <button id="btnSaveCsv">⬇ Lưu CSV</button>
+    <button id="btnLoadCsv">⬆ Nạp CSV</button>
+    <button id="btnClear">Xóa hết bảng</button>
+    <span class="vsep"></span>
+    <label class="chk"><input type="checkbox" id="autoGroup">Tự gộp nhóm theo Số Invoice</label>
+    <span class="grow"></span>
+    <div class="kpis" id="metrics"></div>
+    <button class="mode-chip" id="modeChip" title="Đổi cách đọc phiếu"><span class="dot" id="modeDot"></span><span id="modeTxt"></span></button>
+    <button id="setBtn" title="Cài đặt (Ctrl+,)">⚙ Cài đặt</button>
+  </div>
+  <div class="progress"><i id="prog"></i></div>
+
+  <div class="work" id="work">
+    <section class="card pane">
+      <div class="pane-head"><h2>Dữ liệu từng trang</h2></div>
+      <div class="table-scroll" id="tableScroll" tabindex="0">
+        <table>
+          <thead><tr><th>File gốc</th><th>Trang</th><th>Nhóm</th><th>Loại trang</th><th>Số Invoice</th><th>Ngày nhập</th><th>Nhà cung cấp</th><th>Độ tin cậy</th><th>Ghi chú</th></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+        <div class="empty-table" id="emptyTable"><b>Chưa có dữ liệu</b>Chọn file PDF rồi bấm <i>“1. Đọc dữ liệu”</i>, hoặc <i>“Nạp CSV”</i> để mở lại bảng đang làm dở.</div>
+      </div>
+      <div class="hint">Bấm 1 dòng để xem ảnh trang · Bấm đúp ô <b>Nhóm / Số Invoice / Ngày nhập</b> để sửa (<kbd>Tab</kbd> sang ô kế, <kbd>Enter</kbd> lưu, <kbd>Esc</kbd> hủy; ngày gõ nhanh <kbd>071126</kbd>) · <kbd>↑</kbd><kbd>↓</kbd> chuyển dòng, <kbd>F2</kbd> sửa Số Invoice · Dòng vàng = cần kiểm tra lại.</div>
+    </section>
+    <div class="splitter" id="splitter"></div>
+    <section class="card pane">
+      <div class="pane-head">
+        <h2>Xem trang</h2><span class="sub" id="prevTitle"></span>
+        <div class="prev-tools"><button id="zOut" title="Thu nhỏ">−</button><span class="zl" id="zLbl">Vừa</span><button id="zIn" title="Phóng to">+</button><button id="zFit">Vừa khung</button></div>
+      </div>
+      <div class="prev-body" id="prevBody"><div class="prev-empty">Bấm vào 1 dòng trong bảng để xem ảnh trang</div></div>
+    </section>
+  </div>
+
+  <div class="card logbox" id="logbox">
+    <div class="pane-head" id="logHead"><h2>Nhật ký</h2><span class="grow" style="flex:1"></span><span class="sub" id="logToggleTxt">Thu gọn ▾</span></div>
+    <div class="log" id="log"></div>
+  </div>
+  <div class="status"><span class="dot" id="stDot"></span><span id="status">Sẵn sàng.</span></div>
+</main>
+
+<!-- Cài đặt -->
+<div class="mask" id="setMask">
+  <div class="modal">
+    <div class="modal-head"><p class="eyebrow">Cài đặt</p><h2>Cách đọc phiếu &amp; thư mục</h2></div>
+    <div class="modal-body">
+      <div class="prov" id="provList"></div>
+      <div class="field" id="fGemKey"><span>API key Gemini</span>
+        <div class="row"><input type="password" id="gemKey" autocomplete="off" spellcheck="false"><button class="sm" data-eye="gemKey">Hiện</button></div>
+        <span class="note"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Lấy key Gemini miễn phí</a> — đăng nhập Google → Create API key → dán vào đây.</span>
+        <label class="chk cloud" id="cloudRow"><input type="checkbox" id="cloudKey"><span>Lưu key này lên hệ thống, dùng chung cho mọi tài khoản và mọi máy (chỉ Admin) · <span class="muted" id="cloudNote"></span></span></label></div>
+      <div class="field" id="fGemModel"><span>Model Gemini</span>
+        <input type="text" id="gemModel" list="gemModels" spellcheck="false"><datalist id="gemModels"><option value="Tự động"></option><option value="gemini-2.5-flash"></option><option value="gemini-2.5-flash-lite"></option></datalist>
+        <span class="note">Để “Tự động”: app tự hỏi Google danh sách model và chọn model Flash có bậc miễn phí; hết hạn mức thì tự chuyển model khác.</span></div>
+      <div class="field" id="fClKey"><span>API key Claude (Anthropic)</span>
+        <div class="row"><input type="password" id="clKey" autocomplete="off" spellcheck="false"><button class="sm" data-eye="clKey">Hiện</button></div></div>
+      <div class="field" id="fClModel"><span>Model Claude</span><input type="text" id="clModel" spellcheck="false"></div>
+      <label class="chk"><input type="checkbox" id="saveKeys">Lưu key vào trình duyệt này để lần sau khỏi nhập lại</label>
+      <div class="sect">Thư mục</div>
+      <div class="field"><span>Thư mục quét file PDF</span>
+        <div class="dirline"><span id="scanDirName" class="none">(chưa chọn)</span><button class="sm" id="pickScanDir">Chọn...</button></div></div>
+      <div class="field"><span>Thư mục xuất</span>
+        <div class="dirline"><span id="outDirName" class="none">(chưa chọn)</span><button class="sm" id="pickOutDir">Chọn...</button></div>
+        <span class="note" id="dirNote">Nếu chưa chọn thư mục xuất, app tự tạo thư mục “Phiếu nhập kho (đã tách)” bên trong thư mục quét. Trình duyệt chỉ hiển thị tên thư mục, không hiển thị đường dẫn đầy đủ.</span></div>
+    </div>
+    <div class="modal-foot"><button id="setCancel">Hủy</button><button class="primary" id="setSave">Lưu cài đặt</button></div>
+  </div>
+</div>
+
+<!-- Hộp thoại chung -->
+<div class="mask" id="dlgMask">
+  <div class="modal" style="width:min(520px,100%)">
+    <div class="modal-head"><p class="eyebrow" id="dlgEyebrow">Thông báo</p><h2 id="dlgTitle"></h2></div>
+    <div class="modal-body" id="dlgBody"></div>
+    <div class="modal-foot" id="dlgFoot"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script>
+"use strict";
+/* =====================================================================
+   Tách Phiếu Nhập Kho — bản HTML (port từ gui_app.py / gemini_vision.py /
+   split_phieu_nhap_kho.py). Chạy hoàn toàn trong trình duyệt.
+   ===================================================================== */
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+
+const APP_TITLE = 'Tách Phiếu Nhập Kho';
+const DPI = 150;
+const DEFAULT_OUT_NAME = 'Phiếu nhập kho (đã tách)';
+const UNREAD_NOTE = 'Chưa đọc được - xem ảnh và nhập tay';
+const USER_TEXT = 'Hay doc trang phieu nhap kho nay va tra ve JSON theo dung schema.';
+const CLAUDE_DEFAULT_MODEL = 'claude-sonnet-4-5';
+const PAGE_TYPE_VI = {header: 'Trang đầu', continuation: 'Nối tiếp', blank: 'Trang trống'};
+const PAGE_TYPE_CODE = Object.fromEntries(Object.entries(PAGE_TYPE_VI).map(([k, v]) => [v, k]));
+const CONF_LOW_WORDS = ['THẤP', 'THAP', 'LOW'];
+const COLUMNS = ['file', 'page', 'group', 'page_type', 'invoice_no', 'ngay_nhap', 'supplier', 'confidence', 'notes'];
+const EDITABLE = ['group', 'invoice_no', 'ngay_nhap'];
+
+const PROVIDERS = {
+  gemini: {label: 'Google Gemini (miễn phí)', short: 'Gemini miễn phí', note: 'Miễn phí nhưng có giới hạn số trang mỗi phút/mỗi ngày. Lưu ý: theo điều khoản của Google, dữ liệu gửi lên bậc miễn phí có thể được Google dùng để cải thiện sản phẩm — chứng từ cần bảo mật thì nên chọn “Nhập tay”.'},
+  claude: {label: 'Claude (trả phí)', short: 'Claude trả phí', note: 'Tính phí theo lượng sử dụng trên tài khoản Anthropic.'},
+  manual: {label: 'Nhập tay (không dùng API)', short: 'Nhập tay', note: 'Không gửi dữ liệu đi đâu, không cần key. App tạo sẵn 1 dòng cho mỗi trang; bạn xem ảnh bên phải rồi gõ Số Invoice và Ngày nhập ở trang đầu của mỗi phiếu.'},
+};
+
+const SYSTEM_PROMPT = `Ban la tro ly doc chung tu kho van Viet Nam. Ban se nhin anh
+scan 1 trang "PHIEU NHAP KHO" (co the viet tay) va tra ve DUY NHAT 1 doi tuong
+JSON (khong them chu giai thich gi khac) theo dung schema sau:
+
+{
+  "page_type": "header" | "continuation" | "blank",
+  "invoice_no": string hoac null,
+  "invoice_date": "DD/MM/YYYY" hoac null,
+  "ngay_nhap": "DD/MM/YYYY" hoac null,
+  "supplier": string hoac null,
+  "confidence_ngay_nhap": "high" | "low",
+  "confidence_invoice_no": "high" | "low",
+  "notes": string hoac ""
+}
+
+Quy tac phan loai page_type:
+- "header": trang co dong chu "Don vi:" va tieu de "PHIEU NHAP KHO" o dau
+  trang (trang dau tien cua 1 phieu). Trich: invoice_no (sau "Theo Hoa don
+  so:"), invoice_date (ngay cua hoa don, ngay sau chu "Ngay" canh so hoa
+  don), ngay_nhap (ngay vien tay o dong "Ngay ... thang ... nam ..." ngay
+  duoi tieu de PHIEU NHAP KHO - day la ngay nhap kho, khac voi invoice_date),
+  supplier (ten o dong "Ho va ten nguoi giao").
+- "continuation": trang KHONG co header "Don vi:"/"PHIEU NHAP KHO" o dau,
+  ma bang hang hoa noi tiep ngay tu dong dau trang (STT tiep tuc so). Cac
+  truong invoice_no/invoice_date/ngay_nhap/supplier de null.
+- "blank": trang gan nhu trong, khong co header, bang hang hoa rong hoac
+  chi co vai dong chu ky ten, khong co du lieu hang hoa ro rang (thuong la
+  ban giay than/carbon copy du). Cac truong de null.
+
+Doc ky chu viet tay (so ngay/thang/nam). Neu chu kho doan, net chu mo ho,
+hay dat confidence_ngay_nhap hoac confidence_invoice_no = "low" va ghi chu
+trong "notes" ly do nghi ngo (vi du: "so co the la 1 hoac 7").
+Chi tra ve JSON, khong them markdown code fence, khong giai thich gi them.`;
+
+/* ---------------- tiện ích ---------------- */
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const hasFS = 'showDirectoryPicker' in window;
+
+class Stopped extends Error {}
+class GeminiError extends Error {}
+
+function sanitize(s) {
+  s = String(s ?? '').trim().replace(/[\\/:*?"<>|]/g, '_');
+  return s || 'UNKNOWN';
+}
+function dateToFilename(d) {
+  if (!d) return 'UNKNOWN-DATE';
+  const m = /^\s*(\d{1,2})[/\-](\d{1,2})[/\-](\d{4})\s*$/.exec(d);
+  if (!m) return sanitize(d);
+  return `${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}-${m[3]}`;
+}
+/** 7/11/26, 7-11-2026, 07112026, 071126 -> 07/11/2026. Không nhận ra thì giữ nguyên. */
+function normalizeDate(s) {
+  s = String(s ?? '').trim();
+  let m = /^(\d{1,2})[/\-. ](\d{1,2})[/\-. ](\d{2}|\d{4})$/.exec(s);
+  if (!m) m = /^(\d{2})(\d{2})(\d{2}|\d{4})$/.exec(s);
+  if (!m) return s;
+  const dd = +m[1], mm = +m[2];
+  let yy = m[3];
+  if (!(dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12)) return s;
+  if (yy.length === 2) yy = '20' + yy;
+  return `${String(dd).padStart(2, '0')}/${String(mm).padStart(2, '0')}/${yy}`;
+}
+function cleanPageData(data) {
+  const text = (v) => {
+    if (v === null || v === undefined) return null;
+    v = String(v).trim();
+    return ['', 'null', 'none'].includes(v.toLowerCase()) ? null : v;
+  };
+  let pt = (text(data.page_type) || 'header').toLowerCase();
+  if (!(pt in PAGE_TYPE_VI)) pt = 'header';
+  const conf = (v) => ((text(v) || 'high').toLowerCase() === 'low' ? 'low' : 'high');
+  const ngay = text(data.ngay_nhap);
+  return {
+    page_type: pt,
+    invoice_no: text(data.invoice_no),
+    invoice_date: text(data.invoice_date),
+    ngay_nhap: ngay ? normalizeDate(ngay) : null,
+    supplier: text(data.supplier),
+    confidence_ngay_nhap: conf(data.confidence_ngay_nhap),
+    confidence_invoice_no: conf(data.confidence_invoice_no),
+    notes: text(data.notes) || '',
+  };
+}
+function parseJsonLoose(text) {
+  const cleaned = String(text || '').trim().replace(/^```(json)?|```$/gm, '').trim();
+  let parsed = JSON.parse(cleaned);
+  if (Array.isArray(parsed) && parsed.length && typeof parsed[0] === 'object') parsed = parsed[0];
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('không phải đối tượng JSON');
+  return parsed;
+}
+
+/* ---------------- trạng thái ---------------- */
+const state = {
+  pdfs: [],            // {name, bytes:Uint8Array, size, docP:Promise<PDFDocumentProxy>}
+  rows: [],            // {src, pageIndex, group, page_type, invoice_no, ngay_nhap, supplier, low, notes}
+  sel: -1,
+  running: false,
+  stopCtl: null,
+  zoom: null,          // null = vừa khung
+  settings: {},
+  cloudKey: '',        // key Gemini dùng chung, lưu trên Firestore settings/tach-pnk
+  scanDir: null,       // FileSystemDirectoryHandle
+  outDir: null,
+};
+
+/* ---------------- lưu cài đặt + thư mục (IndexedDB cho handle) ---------------- */
+const LS_KEY = 'pnk_split_settings_v1';
+const geminiKey = () => (state.settings.gemini_key || state.cloudKey || '').trim();
+function loadSettings() {
+  let s = {};
+  try { s = JSON.parse(localStorage.getItem(LS_KEY)) || {}; } catch {}
+  state.settings = Object.assign({provider: 'gemini', gemini_model: 'Tự động', claude_model: CLAUDE_DEFAULT_MODEL,
+    save_keys: true, gemini_key: '', claude_key: '', rail_collapsed: false, left_w: 58, log_closed: false}, s);
+}
+function saveSettings() {
+  const s = {...state.settings};
+  if (!s.save_keys) { s.gemini_key = ''; s.claude_key = ''; }
+  try { localStorage.setItem(LS_KEY, JSON.stringify(s)); } catch {}
+}
+const idb = {
+  db: null,
+  async open() {
+    if (this.db) return this.db;
+    this.db = await new Promise((res, rej) => {
+      const r = indexedDB.open('pnk_split', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+    return this.db;
+  },
+  async get(k) {
+    try { const db = await this.open();
+      return await new Promise((res) => { const r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => res(r.result); r.onerror = () => res(undefined); });
+    } catch { return undefined; }
+  },
+  async set(k, v) {
+    try { const db = await this.open();
+      await new Promise((res) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = res; });
+    } catch {}
+  },
+};
+async function ensurePerm(handle, mode = 'read', ask = true) {
+  if (!handle) return false;
+  const opts = {mode};
+  try {
+    if ((await handle.queryPermission(opts)) === 'granted') return true;
+    if (ask && (await handle.requestPermission(opts)) === 'granted') return true;
+  } catch {}
+  return false;
+}
+
+/* ---------------- log / trạng thái / toast ---------------- */
+function log(msg, cls = '') {
+  const el = $('log');
+  const line = document.createElement('div');
+  if (cls) line.className = cls;
+  line.textContent = msg;
+  el.appendChild(line);
+  el.scrollTop = el.scrollHeight;
+}
+function setStatus(msg, busy = false) { $('status').textContent = msg; $('stDot').classList.toggle('busy', busy); }
+let toastT;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+function setProgress(done, total) { $('prog').style.width = total ? `${Math.min(100, (done / total) * 100)}%` : '0'; }
+
+/* ---------------- hộp thoại ---------------- */
+function dialog({title, msg = '', html = '', eyebrow = 'Thông báo', buttons = [{label: 'OK', value: true, primary: true}]}) {
+  return new Promise((resolve) => {
+    $('dlgEyebrow').textContent = eyebrow;
+    $('dlgTitle').textContent = title || APP_TITLE;
+    $('dlgBody').innerHTML = html || `<div class="dlg-msg">${esc(msg)}</div>`;
+    const foot = $('dlgFoot'); foot.innerHTML = '';
+    const close = (v) => { $('dlgMask').classList.remove('show'); document.removeEventListener('keydown', onKey, true); resolve(v); };
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(buttons.find((b) => b.cancel)?.value ?? false); } };
+    document.addEventListener('keydown', onKey, true);
+    buttons.forEach((b) => {
+      const el = document.createElement('button');
+      el.className = 'btn' + (b.primary ? ' primary' : '');
+      el.textContent = b.label;
+      el.onclick = () => close(typeof b.value === 'function' ? b.value() : b.value);
+      foot.appendChild(el);
+    });
+    $('dlgMask').classList.add('show');
+    setTimeout(() => foot.querySelector('.primary')?.focus(), 30);
+  });
+}
+const alertBox = (title, msg, eyebrow = 'Thông báo') => dialog({title, msg, eyebrow});
+const confirmBox = (title, msg, yes = 'Đồng ý', no = 'Hủy') =>
+  dialog({title, msg, eyebrow: 'Xác nhận', buttons: [{label: no, value: false, cancel: true}, {label: yes, value: true, primary: true}]});
+
+/* ---------------- quản lý file PDF ---------------- */
+async function addPdfFile(name, blobOrBuf) {
+  const buf = blobOrBuf instanceof ArrayBuffer ? blobOrBuf : await blobOrBuf.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  const existing = state.pdfs.find((p) => p.name === name);
+  const entry = {name, bytes, size: bytes.length, docP: pdfjsLib.getDocument({data: bytes.slice()}).promise};
+  entry.docP.catch(() => {});
+  if (existing) Object.assign(existing, entry); else state.pdfs.push(entry);
+  return existing || entry;
+}
+function getPdf(name) { return state.pdfs.find((p) => p.name === name); }
+function renderChips() {
+  const box = $('fileChips');
+  if (!state.pdfs.length) { box.innerHTML = '<span class="empty-src">Chưa chọn file nào</span>'; return; }
+  box.innerHTML = state.pdfs.map((p, i) =>
+    `<span class="file-chip" title="${esc(p.name)}"><span>${esc(p.name)}</span><small>${(p.size / 1048576).toFixed(1)} MB</small><button data-rm="${i}" title="Bỏ file này">×</button></span>`).join('');
+}
+$('fileChips').addEventListener('click', (e) => {
+  const i = e.target.dataset.rm; if (i === undefined || state.running) return;
+  state.pdfs.splice(+i, 1); renderChips();
+});
+$('btnPick').onclick = () => { if (!state.running) $('pdfInput').click(); };
+$('pdfInput').onchange = async (e) => {
+  const files = [...e.target.files]; e.target.value = '';
+  if (!files.length) return;
+  state.pdfs = [];
+  for (const f of files) await addPdfFile(f.name, f);
+  renderChips();
+  log(`Đã chọn ${files.length} file PDF.`);
+  setStatus(`Đã chọn ${files.length} file PDF.`);
+};
+
+async function listPdfsInDir(dir) {
+  const out = [];
+  for await (const [name, h] of dir.entries()) {
+    if (h.kind === 'file' && /\.pdf$/i.test(name)) {
+      const f = await h.getFile();
+      out.push({name, handle: h, size: f.size, mtime: f.lastModified});
+    }
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+}
+async function scanFolder(silent = false) {
+  if (state.running) return;
+  if (!hasFS) { if (!silent) alertBox('Trình duyệt không hỗ trợ', 'Trình duyệt này không cho phép đọc thư mục. Hãy mở app bằng Chrome hoặc Edge, hoặc dùng “Chọn file PDF...”.'); return; }
+  if (!state.scanDir) {
+    if (silent) return;
+    try { state.scanDir = await window.showDirectoryPicker({id: 'pnk-scan', mode: 'readwrite'}); }
+    catch (e) { if (e && e.name !== 'AbortError') alertBox('Không mở được thư mục', `${e.message || e}\n\nDùng “Chọn file PDF...” thay thế.`); return; }
+    await idb.set('scanDir', state.scanDir);
+  }
+  if (!(await ensurePerm(state.scanDir, 'read', !silent))) {
+    if (!silent) setStatus('Chưa được cấp quyền đọc thư mục quét.');
+    return;
+  }
+  let list;
+  try { list = await listPdfsInDir(state.scanDir); }
+  catch (err) { if (!silent) alertBox('Không đọc được thư mục', String(err)); return; }
+  if (!list.length) {
+    if (!silent) alertBox('Không có file PDF', `Không tìm thấy file PDF nào trong thư mục “${state.scanDir.name}”.\nĐổi thư mục quét trong Cài đặt nếu cần.`);
+    return;
+  }
+  let chosen = list;
+  if (!silent && list.length > 1) {
+    const html = `<div class="dlg-msg">Thư mục <b>${esc(state.scanDir.name)}</b> có ${list.length} file PDF. Chọn file cần tách:</div>
+      <label class="chk" style="padding:0"><input type="checkbox" id="pkAll" checked> Chọn tất cả</label>
+      <div class="pick-list">${list.map((f, i) => `<label><input type="checkbox" data-pk="${i}" checked><span>${esc(f.name)}</span><small>${(f.size / 1048576).toFixed(1)} MB · ${new Date(f.mtime).toLocaleDateString('vi-VN')}</small></label>`).join('')}</div>`;
+    setTimeout(() => { const all = $('pkAll'); if (all) all.onchange = () => document.querySelectorAll('[data-pk]').forEach((c) => { c.checked = all.checked; }); }, 0);
+    const idx = await dialog({title: 'Quét thư mục PDF', eyebrow: 'Chọn file', html,
+      buttons: [{label: 'Hủy', value: null, cancel: true}, {label: 'Dùng các file đã chọn', primary: true, value: () => [...document.querySelectorAll('[data-pk]:checked')].map((c) => +c.dataset.pk)}]});
+    if (!idx || !idx.length) return;
+    chosen = idx.map((i) => list[i]);
+  }
+  state.pdfs = [];
+  for (const f of chosen) await addPdfFile(f.name, await f.handle.getFile());
+  renderChips();
+  const msg = `Tìm thấy ${chosen.length} file PDF trong “${state.scanDir.name}”.`;
+  log(msg); setStatus(msg);
+}
+$('btnScan').onclick = () => scanFolder(false);
+
+/* ---------------- vẽ trang PDF ---------------- */
+async function renderPageCanvas(pdf, pageIndex, scale) {
+  const doc = await pdf.docP;
+  const page = await doc.getPage(pageIndex + 1);
+  const vp = page.getViewport({scale});
+  const c = document.createElement('canvas');
+  c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  await page.render({canvasContext: ctx, viewport: vp}).promise;
+  return {canvas: c, base: page.getViewport({scale: 1})};
+}
+async function renderPngBase64(pdf, pageIndex) {
+  const {canvas} = await renderPageCanvas(pdf, pageIndex, DPI / 72);
+  return canvas.toDataURL('image/png').split(',')[1];
+}
+
+/* ---------------- Gemini (port gemini_vision.py) ---------------- */
+const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
+const GEMINI_KEY_URL = 'https://aistudio.google.com/apikey';
+const AUTO_WORDS = ['', 'tự động', 'tu dong', 'auto'];
+const PREFERRED_MODELS = ['gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+const SKIP_WORDS = ['image', 'tts', 'live', 'audio', 'embedding', 'robotics', 'computer-use', 'veo', 'imagen', 'gemma', 'aqa', 'learnlm'];
+
+function sleep(ms, signal) {
+  return new Promise((res, rej) => {
+    if (signal?.aborted) return rej(new Stopped());
+    const t = setTimeout(() => { signal?.removeEventListener('abort', on); res(); }, Math.max(0, ms));
+    const on = () => { clearTimeout(t); rej(new Stopped()); };
+    signal?.addEventListener('abort', on, {once: true});
+  });
+}
+async function httpJson(method, url, headers, body, signal, timeoutMs = 120000) {
+  if (signal?.aborted) throw new Stopped();
+  const ctl = new AbortController();
+  const onStop = () => ctl.abort();
+  signal?.addEventListener('abort', onStop, {once: true});
+  const t = setTimeout(() => ctl.abort(), timeoutMs);
+  try {
+    const r = await fetch(url, {method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctl.signal});
+    const raw = await r.text();
+    let data; try { data = raw ? JSON.parse(raw) : {}; } catch { data = {error: {message: raw.slice(0, 300)}}; }
+    return [r.status, data];
+  } catch (e) {
+    if (signal?.aborted) throw new Stopped();
+    return [0, {error: {message: `Lỗi kết nối mạng: ${e.message || e}`}}];
+  } finally { clearTimeout(t); signal?.removeEventListener('abort', onStop); }
+}
+function versionKey(name) { const m = /gemini-(\d+)(?:\.(\d+))?/.exec(name); return m ? [+m[1], +(m[2] || 0)] : [0, 0]; }
+function rankModels(available) {
+  const usable = available.filter((m) => m.startsWith('gemini-') && m.includes('flash') && !SKIP_WORDS.some((w) => m.includes(w)));
+  const first = PREFERRED_MODELS.filter((m) => usable.includes(m));
+  const rest = usable.filter((m) => !first.includes(m));
+  const cmp = (a, b) => { const ka = versionKey(a), kb = versionKey(b);
+    return (kb[0] - ka[0]) || (kb[1] - ka[1]) || ((b.includes('lite') ? 0 : 1) - (a.includes('lite') ? 0 : 1)); };
+  const stable = rest.filter((m) => !m.includes('preview') && !m.includes('exp')).sort(cmp);
+  const preview = rest.filter((m) => !stable.includes(m)).sort(cmp);
+  return [...first, ...stable, ...preview];
+}
+class GeminiClient {
+  constructor(apiKey, model, logFn, signal) {
+    this.apiKey = (apiKey || '').trim();
+    model = (model || '').trim();
+    this.fixedModel = AUTO_WORDS.includes(model.toLowerCase()) ? '' : model;
+    this.log = logFn; this.signal = signal;
+    this.candidates = null; this.model = null; this.minInterval = 0; this.lastCall = 0;
+  }
+  http(method, path, body) {
+    return httpJson(method, `${GEMINI_BASE}/${path}`, {'x-goog-api-key': this.apiKey, 'Content-Type': 'application/json'}, body, this.signal);
+  }
+  static errMsg(d) { return String((d && d.error && d.error.message) || ''); }
+  raiseIfBadKey(status, data) {
+    const msg = GeminiClient.errMsg(data);
+    if (status === 401 || status === 403 || (status === 400 && msg.toLowerCase().includes('api key')))
+      throw new GeminiError(`Google từ chối API key Gemini (sai key, key bị khóa, hoặc khu vực/dự án chưa được phép dùng).\nLấy key miễn phí tại: ${GEMINI_KEY_URL}\nChi tiết từ Google: ${msg.slice(0, 300)}`);
+  }
+  async listModels() {
+    const names = []; let token = '';
+    for (let i = 0; i < 10; i++) {
+      const [status, data] = await this.http('GET', 'models?pageSize=1000' + (token ? `&pageToken=${encodeURIComponent(token)}` : ''));
+      if (status !== 200) { this.raiseIfBadKey(status, data); return names; }
+      for (const m of data.models || []) {
+        const methods = m.supportedGenerationMethods || [];
+        if (!methods.length || methods.includes('generateContent')) names.push(String(m.name || '').replace('models/', ''));
+      }
+      token = data.nextPageToken || '';
+      if (!token) break;
+    }
+    return names;
+  }
+  async resolve() {
+    if (this.candidates) return;
+    if (this.fixedModel) { this.candidates = [this.fixedModel]; return; }
+    const ranked = rankModels(await this.listModels());
+    this.candidates = ranked.length ? ranked : [...PREFERRED_MODELS];
+  }
+  static quotaInfo(data) {
+    const err = data.error || {}; const msg = String(err.message || '');
+    let delay = null, perDay = false;
+    for (const d of err.details || []) {
+      if (!d || typeof d !== 'object') continue;
+      if ('retryDelay' in d) { const m = /([\d.]+)s/.exec(String(d.retryDelay)); if (m) delay = parseFloat(m[1]); }
+      for (const v of d.violations || []) { if ((String(v.quotaId || '') + String(v.quotaMetric || '')).toLowerCase().includes('perday')) perDay = true; }
+    }
+    if (delay === null) { const m = /retry in ([\d.]+)\s*s/i.exec(msg); if (m) delay = parseFloat(m[1]); }
+    if (/per\s*day|daily/i.test(msg)) perDay = true;
+    return [delay, perDay, /limit:\s*0\b/.test(msg)];
+  }
+  static extractText(data) {
+    for (const c of data.candidates || []) {
+      const out = ((c.content || {}).parts || []).filter((p) => p && p.text && !p.thought).map((p) => p.text);
+      if (out.length) return out.join('');
+    }
+    return '';
+  }
+  async readPage(b64) {
+    if (!this.apiKey) throw new GeminiError('Chưa nhập API key Gemini.');
+    await this.resolve();
+    const body = {
+      system_instruction: {parts: [{text: SYSTEM_PROMPT}]},
+      contents: [{role: 'user', parts: [{inline_data: {mime_type: 'image/png', data: b64}}, {text: USER_TEXT}]}],
+      generationConfig: {response_mime_type: 'application/json'},
+    };
+    let last = '';
+    while (this.candidates.length) {
+      const model = this.candidates[0];
+      const [outcome, value] = await this.tryModel(model, body);
+      if (outcome === 'ok') {
+        if (this.model !== model) { this.model = model; this.log(`(Gemini: đang dùng model ${model})`); }
+        return value;
+      }
+      last = value;
+      if (this.candidates.length > 1) this.log(`(Gemini: model ${model} không dùng được - ${value}. Thử model khác...)`, 'warn');
+      this.candidates.shift();
+    }
+    throw new GeminiError(`Không còn model Gemini miễn phí nào dùng được lúc này.\nLý do gần nhất: ${last}\nNếu là hết hạn mức trong ngày: hạn mức miễn phí được tính lại mỗi ngày (khoảng 14-15h giờ Việt Nam). Các trang chưa đọc đã được để trống trong bảng để bạn nhập tay.`);
+  }
+  async tryModel(model, body) {
+    let waitsMinute = 0, serverErrors = 0, netErrors = 0, badJson = 0;
+    for (;;) {
+      const gap = this.minInterval * 1000 - (Date.now() - this.lastCall);
+      if (gap > 0) await sleep(gap, this.signal);
+      if (this.signal?.aborted) throw new Stopped();
+      this.lastCall = Date.now();
+      const [status, data] = await this.http('POST', `models/${model}:generateContent`, body);
+      if (status === 200) {
+        try { return ['ok', parseJsonLoose(GeminiClient.extractText(data))]; }
+        catch { badJson++; if (badJson >= 3) return ['next', 'model trả về nội dung không phải JSON']; await sleep(1500, this.signal); continue; }
+      }
+      this.raiseIfBadKey(status, data);
+      const msg = GeminiClient.errMsg(data).slice(0, 200);
+      if (status === 404) return ['next', 'model không tồn tại'];
+      if (status === 429) {
+        const [delay, perDay, noFree] = GeminiClient.quotaInfo(data);
+        if (noFree) return ['next', 'model này không có hạn mức miễn phí'];
+        if (perDay) return ['next', 'đã hết hạn mức miễn phí trong ngày của model này'];
+        waitsMinute++;
+        if (waitsMinute > 6) return ['next', 'bị giới hạn tốc độ quá nhiều lần'];
+        const wait = Math.min((delay ?? 20) + 1, 70);
+        this.minInterval = Math.min(Math.max(this.minInterval * 2, 4), 20);
+        this.log(`(Gemini: chạm giới hạn tốc độ của bậc miễn phí, chờ ${Math.round(wait)} giây...)`, 'warn');
+        await sleep(wait * 1000, this.signal); continue;
+      }
+      if ([500, 502, 503, 504].includes(status)) {
+        serverErrors++; if (serverErrors > 4) return ['next', `máy chủ Google đang quá tải (${status})`];
+        await sleep(3000 * serverErrors, this.signal); continue;
+      }
+      if (status === 0) {
+        netErrors++;
+        if (netErrors > 3) throw new GeminiError(`${msg}\nKhông kết nối được tới Google (${GEMINI_BASE}). Kiểm tra mạng/Internet hoặc tường lửa công ty có chặn địa chỉ này không.`);
+        await sleep(2000 * netErrors, this.signal); continue;
+      }
+      if (status === 400) return ['next', `yêu cầu bị từ chối (400): ${msg}`];
+      return ['next', `lỗi ${status}: ${msg}`];
+    }
+  }
+}
+
+/* ---------------- Claude (port call_claude_vision) ---------------- */
+async function callClaude(apiKey, model, b64, signal, maxRetries = 3) {
+  let lastErr = null;
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    const [status, data] = await httpJson('POST', 'https://api.anthropic.com/v1/messages', {
+      'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    }, {
+      model, max_tokens: 600, system: SYSTEM_PROMPT,
+      messages: [{role: 'user', content: [
+        {type: 'image', source: {type: 'base64', media_type: 'image/png', data: b64}},
+        {type: 'text', text: USER_TEXT}]}],
+    }, signal);
+    try {
+      if (status !== 200) throw new Error(`HTTP ${status}: ${(data.error && data.error.message) || JSON.stringify(data).slice(0, 200)}`);
+      const text = (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
+      return parseJsonLoose(text);
+    } catch (e) {
+      lastErr = e;
+      if (status === 401 || status === 403) break;
+      await sleep(1500 * attempt, signal);
+    }
+  }
+  throw new Error(`Lỗi gọi Claude API sau ${maxRetries} lần thử: ${lastErr && lastErr.message}`);
+}
+
+/* ---------------- bảng dữ liệu ---------------- */
+function assignGroups(rows) {
+  let g = 0, started = false;
+  for (const r of rows) { if (r.page_type === 'header' || !started) { g++; started = true; } r.group = g; }
+}
+function makeRow(src, pageIndex, data = {}) {
+  return {src, pageIndex, group: data.group ?? pageIndex + 1, page_type: data.page_type || 'header',
+    invoice_no: data.invoice_no || '', ngay_nhap: data.ngay_nhap || '', supplier: data.supplier || '',
+    low: !!data.low, notes: data.notes || ''};
+}
+function rowValues(r) {
+  return {file: r.src || '', page: r.pageIndex + 1, group: r.group, page_type: PAGE_TYPE_VI[r.page_type] || r.page_type,
+    invoice_no: r.invoice_no, ngay_nhap: r.ngay_nhap, supplier: r.supplier, confidence: r.low ? 'THẤP' : 'Cao', notes: r.notes};
+}
+function renderTable() {
+  const tb = $('tbody');
+  $('emptyTable').style.display = state.rows.length ? 'none' : '';
+  let prevKey = null;
+  tb.innerHTML = state.rows.map((r, i) => {
+    const key = `${r.src}|${r.group}`;
+    const cls = [r.low ? 'low' : '', r.page_type !== 'header' ? 'sub' : '', i === state.sel ? 'sel' : '',
+      prevKey !== null && key !== prevKey ? 'grp-start' : ''].filter(Boolean).join(' ');
+    prevKey = key;
+    const ptCls = r.page_type === 'continuation' ? 'cont' : r.page_type === 'blank' ? 'blank' : '';
+    return `<tr data-i="${i}" class="${cls}">
+      <td title="${esc(r.src)}">${esc(r.src)}</td>
+      <td class="num">${r.pageIndex + 1}</td>
+      <td class="ed num" data-col="group">${esc(r.group)}</td>
+      <td><span class="pill ${ptCls}">${esc(PAGE_TYPE_VI[r.page_type] || r.page_type)}</span></td>
+      <td class="ed mono" data-col="invoice_no">${esc(r.invoice_no)}</td>
+      <td class="ed mono" data-col="ngay_nhap">${esc(r.ngay_nhap)}</td>
+      <td title="${esc(r.supplier)}">${esc(r.supplier)}</td>
+      <td>${r.low ? '<span class="pill low">THẤP</span>' : '<span style="color:#8a9991">Cao</span>'}</td>
+      <td title="${esc(r.notes)}">${esc(r.notes)}</td></tr>`;
+  }).join('');
+  updateMetrics();
+  $('btnSplit').disabled = state.running || !state.rows.length;
+}
+function updateMetrics() {
+  if (!state.rows.length) { $('metrics').innerHTML = ''; return; }
+  const groups = new Set(state.rows.map((r) => `${r.src}|${r.group}`)).size;
+  const low = state.rows.filter((r) => r.low).length;
+  $('metrics').innerHTML = `<span class="kpi"><b>${state.rows.length}</b>trang</span><span class="kpi main"><b>${groups}</b>phiếu</span>` +
+    (low ? `<span class="kpi warn"><b>${low}</b>cần kiểm tra</span>` : '');
+}
+function selectRow(i, scroll = true) {
+  if (i < 0 || i >= state.rows.length) return;
+  const prev = $('tbody').querySelector('tr.sel'); if (prev) prev.classList.remove('sel');
+  state.sel = i;
+  const tr = $('tbody').querySelector(`tr[data-i="${i}"]`);
+  if (tr) { tr.classList.add('sel'); if (scroll) tr.scrollIntoView({block: 'nearest'}); }
+  showPreview();
+}
+$('tbody').addEventListener('click', (e) => {
+  const tr = e.target.closest('tr'); if (!tr || e.target.closest('td.editing')) return;
+  selectRow(+tr.dataset.i, false);
+});
+$('tbody').addEventListener('dblclick', (e) => {
+  const td = e.target.closest('td.ed'); if (!td) return;
+  beginEdit(+td.parentElement.dataset.i, td.dataset.col);
+});
+$('tableScroll').addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowDown') { e.preventDefault(); selectRow(Math.min(state.sel + 1, state.rows.length - 1)); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); selectRow(Math.max(state.sel - 1, 0)); }
+  else if ((e.key === 'F2' || e.key === 'Enter') && state.sel >= 0) { e.preventDefault(); beginEdit(state.sel, 'invoice_no'); }
+});
+
+let editing = null;
+function beginEdit(i, col) {
+  if (state.running || i < 0 || i >= state.rows.length) return;
+  if (editing) commitEdit(false);
+  selectRow(i);
+  const td = $('tbody').querySelector(`tr[data-i="${i}"] td[data-col="${col}"]`); if (!td) return;
+  const r = state.rows[i];
+  td.classList.add('editing');
+  td.innerHTML = `<input type="text" value="${esc(r[col])}" spellcheck="false">`;
+  const inp = td.querySelector('input');
+  inp.focus(); inp.select();
+  editing = {i, col, inp};
+  inp.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); commitEdit(true); $('tableScroll').focus(); }
+    else if (e.key === 'Escape') { e.preventDefault(); editing = null; renderTable(); selectRow(i); $('tableScroll').focus(); }
+    else if (e.key === 'Tab') { e.preventDefault(); const nxt = nextCell(i, col, e.shiftKey); commitEdit(true); if (nxt) beginEdit(nxt[0], nxt[1]); }
+  });
+  inp.addEventListener('blur', () => { setTimeout(() => { if (editing && editing.inp === inp) commitEdit(true); }, 0); });
+}
+function nextCell(i, col, back) {
+  const order = ['invoice_no', 'ngay_nhap'];
+  let k = order.indexOf(col);
+  if (k < 0) return back ? null : [i, 'invoice_no'];
+  k += back ? -1 : 1;
+  if (k >= order.length) { i++; k = 0; } else if (k < 0) { i--; k = order.length - 1; }
+  return i >= 0 && i < state.rows.length ? [i, order[k]] : null;
+}
+function commitEdit(save) {
+  if (!editing) return;
+  const {i, col, inp} = editing; editing = null;
+  if (save) {
+    const r = state.rows[i];
+    let v = inp.value.trim();
+    if (col === 'ngay_nhap') v = normalizeDate(v);
+    if (col === 'group') {
+      r.group = v;
+      if ($('autoGroup').checked) { $('autoGroup').checked = false; log('(Bạn vừa sửa cột Nhóm bằng tay -> đã tắt "Tự gộp nhóm theo Số Invoice".)', 'warn'); }
+    } else {
+      r[col] = v;
+      if (col === 'invoice_no' && $('autoGroup').checked) regroupByInvoice();
+    }
+  }
+  renderTable(); selectRow(state.sel, false);
+}
+/** Dòng có Số Invoice = trang đầu phiếu mới; trống = nối tiếp phiếu phía trên (cùng file). */
+function regroupByInvoice() {
+  let prevSrc = Symbol('x'), g = 0;
+  for (const r of state.rows) {
+    if (r.src !== prevSrc) { prevSrc = r.src; g = 0; }
+    if (String(r.invoice_no).trim() || g === 0) { g++; r.page_type = 'header'; } else r.page_type = 'continuation';
+    r.group = g;
+  }
+}
+$('autoGroup').onchange = () => {
+  if ($('autoGroup').checked && state.rows.length) {
+    regroupByInvoice(); renderTable(); selectRow(state.sel, false);
+    log('Đã gộp nhóm lại theo Số Invoice (dòng để trống = trang nối tiếp).', 'ok');
+  }
+};
+
+/* ---------------- xem trước ---------------- */
+let prevToken = 0;
+async function showPreview() {
+  const r = state.rows[state.sel];
+  const body = $('prevBody');
+  if (!r) { body.innerHTML = '<div class="prev-empty">Bấm vào 1 dòng trong bảng để xem ảnh trang</div>'; $('prevTitle').textContent = ''; return; }
+  $('prevTitle').textContent = `${r.src} — trang ${r.pageIndex + 1}`;
+  const pdf = getPdf(r.src);
+  if (!pdf) { body.innerHTML = `<div class="prev-empty">Chưa mở file PDF gốc “${esc(r.src)}”.<br>Dùng “Chọn file PDF...” hoặc “Quét thư mục PDF” để mở lại.</div>`; return; }
+  const token = ++prevToken;
+  try {
+    const doc = await pdf.docP;
+    const page = await doc.getPage(r.pageIndex + 1);
+    const base = page.getViewport({scale: 1});
+    const availW = body.clientWidth - 26;
+    const z = state.zoom ?? Math.max(0.1, availW / base.width);
+    const dpr = window.devicePixelRatio || 1;
+    const vp = page.getViewport({scale: z * dpr});
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+    c.style.width = `${Math.round(base.width * z)}px`; c.style.height = `${Math.round(base.height * z)}px`;
+    const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    await page.render({canvasContext: ctx, viewport: vp}).promise;
+    if (token !== prevToken) return;
+    body.innerHTML = ''; body.appendChild(c);
+    state.curFit = availW / base.width;
+    $('zLbl').textContent = state.zoom === null ? 'Vừa' : `${Math.round(z * 100)}%`;
+  } catch (e) {
+    if (token === prevToken) body.innerHTML = `<div class="prev-empty">Không vẽ được trang: ${esc(e.message || e)}</div>`;
+  }
+}
+function zoomBy(f) { const cur = state.zoom ?? state.curFit ?? 1; state.zoom = Math.min(6, Math.max(0.15, cur * f)); showPreview(); }
+$('zIn').onclick = () => zoomBy(1.25);
+$('zOut').onclick = () => zoomBy(0.8);
+$('zFit').onclick = () => { state.zoom = null; showPreview(); };
+$('prevBody').addEventListener('wheel', (e) => { if (e.ctrlKey) { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.1 : 0.9); } }, {passive: false});
+let rsT; new ResizeObserver(() => { clearTimeout(rsT); rsT = setTimeout(() => { if (state.zoom === null && state.sel >= 0) showPreview(); }, 120); }).observe($('prevBody'));
+
+/* ---------------- Bước 1: đọc dữ liệu ---------------- */
+function setRunning(on) {
+  state.running = on;
+  $('btnExtract').disabled = on; $('btnStop').disabled = !on;
+  $('btnSplit').disabled = on || !state.rows.length;
+  ['btnPick', 'btnScan', 'btnLoadCsv', 'btnClear'].forEach((id) => { $(id).disabled = on; });
+}
+async function startExtract() {
+  if (state.running) return;
+  if (!state.pdfs.length) { alertBox('Chưa chọn file', 'Vui lòng chọn ít nhất 1 file PDF.'); return; }
+  const prov = state.settings.provider;
+  if (prov === 'manual') return fillManual();
+  const key = (prov === 'gemini' ? geminiKey() : state.settings.claude_key || '').trim();
+  if (!key) {
+    const msg = prov === 'gemini'
+      ? `Chưa có API key Gemini.\n\nLấy key miễn phí tại:\n${GEMINI_KEY_URL}\n(đăng nhập tài khoản Google → Create API key)\n\nMở Cài đặt để nhập key ngay bây giờ?\n(Hoặc đổi cách đọc sang “Nhập tay (không dùng API)” trong Cài đặt.)`
+      : 'Chưa có API key Claude (Anthropic).\n\nMở Cài đặt để nhập key ngay bây giờ?';
+    if (await confirmBox('Thiếu API key', msg, 'Mở Cài đặt', 'Để sau')) openSettings();
+    return;
+  }
+  if (state.rows.length && !(await confirmBox('Đọc lại dữ liệu', 'Bảng đang có dữ liệu. Xóa và đọc lại từ đầu?', 'Đọc lại'))) return;
+
+  state.stopCtl = new AbortController();
+  const signal = state.stopCtl.signal;
+  let readFn;
+  if (prov === 'claude') {
+    const model = (state.settings.claude_model || CLAUDE_DEFAULT_MODEL).trim();
+    readFn = (b64) => callClaude(key, model, b64, signal);
+  } else {
+    const g = new GeminiClient(key, state.settings.gemini_model, log, signal);
+    readFn = (b64) => g.readPage(b64);
+  }
+  state.rows = []; state.sel = -1; $('autoGroup').checked = false; renderTable(); showPreview();
+  setRunning(true); setProgress(0, 1);
+  setStatus(`Đang đọc dữ liệu bằng ${PROVIDERS[prov].label}...`, true);
+
+  const counts = new Map();
+  let total = 0;
+  try {
+    for (const p of state.pdfs) { const n = (await p.docP).numPages; counts.set(p.name, n); total += n; }
+  } catch (e) {
+    setRunning(false); setStatus('Không mở được file PDF.');
+    alertBox('Lỗi mở PDF', String(e.message || e)); return;
+  }
+
+  const done = new Set();
+  let n = 0, outcome = 'done', errMsg = '';
+  try {
+    for (const p of state.pdfs) {
+      const pages = counts.get(p.name);
+      const rowsOfPdf = [];
+      for (let idx = 0; idx < pages; idx++) {
+        if (signal.aborted) throw new Stopped();
+        const b64 = await renderPngBase64(p, idx);
+        const d = cleanPageData(await readFn(b64));
+        const low = d.confidence_ngay_nhap === 'low' || d.confidence_invoice_no === 'low';
+        const row = makeRow(p.name, idx, {...d, low});
+        rowsOfPdf.push(row); state.rows.push(row);
+        assignGroups(rowsOfPdf);
+        done.add(`${p.name}|${idx}`); n++;
+        log(`  ${p.name} - trang ${idx + 1}/${pages}: ${PAGE_TYPE_VI[d.page_type]} | Số Invoice: ${d.invoice_no || '(trống)'} | Ngày nhập: ${d.ngay_nhap || '(trống)'}${low ? '  <<< CẦN KIỂM TRA LẠI' : ''}`, low ? 'warn' : '');
+        setProgress(n, total); setStatus(`Đang đọc trang ${n}/${total}...`, true);
+        renderTable();
+        if (state.sel < 0) selectRow(0);
+      }
+    }
+  } catch (e) {
+    if (e instanceof Stopped) outcome = 'stopped';
+    else { outcome = 'error'; errMsg = e.message || String(e); }
+  }
+
+  if (outcome !== 'done') {   // giữ trang đã đọc, trang còn lại để trống để nhập tay
+    const all = [];
+    for (const p of state.pdfs) {
+      const mine = state.rows.filter((r) => r.src === p.name);
+      for (let idx = 0; idx < counts.get(p.name); idx++) {
+        if (!done.has(`${p.name}|${idx}`)) mine.push(makeRow(p.name, idx, {low: true, notes: UNREAD_NOTE}));
+      }
+      mine.sort((a, b) => a.pageIndex - b.pageIndex);
+      assignGroups(mine); all.push(...mine);
+    }
+    state.rows = all;
+  }
+  setRunning(false); renderTable(); if (state.sel >= 0) selectRow(state.sel, false); else if (state.rows.length) selectRow(0);
+
+  if (outcome === 'done') {
+    const nLow = state.rows.filter((r) => r.low).length;
+    let msg = `Hoàn tất đọc dữ liệu (${state.rows.length} trang).`;
+    if (nLow) msg += ` Có ${nLow} trang cần kiểm tra lại (tô vàng).`;
+    setStatus(msg); log(msg, 'ok');
+  } else if (outcome === 'stopped') {
+    const msg = 'Đã dừng. Các trang chưa đọc được tô vàng và để trống để bạn nhập tay (hoặc bấm "1. Đọc dữ liệu" để đọc lại từ đầu).';
+    setStatus(msg); log(msg, 'warn');
+  } else {
+    setStatus('Có lỗi xảy ra khi đọc dữ liệu.'); log(`LỖI: ${errMsg}`, 'err');
+    const extra = state.rows.length ? '\n\nCác trang đã đọc được vẫn nằm trong bảng; các trang chưa đọc được tô vàng và để trống để bạn nhập tay.' : '';
+    alertBox('Lỗi khi đọc dữ liệu', errMsg + extra, 'Lỗi');
+  }
+}
+async function fillManual() {
+  if (state.rows.length && !(await confirmBox('Tạo bảng nhập tay', 'Bảng đang có dữ liệu. Xóa và tạo lại bảng trống để nhập tay?', 'Tạo lại'))) return;
+  state.rows = []; state.sel = -1;
+  let total = 0;
+  for (const p of state.pdfs) {
+    let n;
+    try { n = (await p.docP).numPages; } catch (e) { await alertBox('Không mở được PDF', `${p.name}\n\n${e.message || e}`); continue; }
+    for (let i = 0; i < n; i++) state.rows.push(makeRow(p.name, i, {group: i + 1}));
+    total += n;
+  }
+  if (!total) { renderTable(); return; }
+  $('autoGroup').checked = true;
+  renderTable(); selectRow(0);
+  const msg = `Đã tạo ${total} dòng để nhập tay. Gõ Số Invoice + Ngày nhập ở trang đầu của mỗi phiếu (bấm đúp vào ô, Tab để sang ô kế tiếp); trang nối tiếp thì để trống.`;
+  setStatus(msg); log(msg, 'ok');
+  setTimeout(() => beginEdit(0, 'invoice_no'), 50);
+}
+$('btnExtract').onclick = startExtract;
+$('btnStop').onclick = () => { if (state.running && state.stopCtl) { state.stopCtl.abort(); $('btnStop').disabled = true; setStatus('Đang dừng lại...', true); } };
+
+/* ---------------- Bước 2: tách file PDF ---------------- */
+async function getOutDir() {
+  if (!hasFS) return null;
+  if (state.outDir && (await ensurePerm(state.outDir, 'readwrite'))) return state.outDir;
+  if (state.scanDir && (await ensurePerm(state.scanDir, 'readwrite'))) {
+    try { return await state.scanDir.getDirectoryHandle(DEFAULT_OUT_NAME, {create: true}); } catch {}
+  }
+  const ok = await confirmBox('Chọn thư mục xuất', 'Chưa có thư mục xuất. Chọn thư mục để lưu các phiếu đã tách?\n(Có thể đặt cố định trong Cài đặt.)', 'Chọn thư mục');
+  if (!ok) return undefined;
+  try {
+    state.outDir = await window.showDirectoryPicker({id: 'pnk-out', mode: 'readwrite'});
+    await idb.set('outDir', state.outDir); refreshSettingsDirs(); return state.outDir;
+  } catch (e) {
+    if (e && e.name === 'AbortError') return undefined;
+    log(`(Không mở được hộp chọn thư mục: ${e.message || e} -> các file tách sẽ được tải về thư mục Downloads.)`, 'warn');
+    return null;
+  }
+}
+function download(name, blob) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+async function startSplit() {
+  if (!state.rows.length) { alertBox('Chưa có dữ liệu', 'Chưa có dữ liệu để tách.'); return; }
+  if (editing) commitEdit(true);
+  if ($('autoGroup').checked) { regroupByInvoice(); renderTable(); }
+
+  const groups = new Map(); const order = new Map();
+  for (const r of state.rows) {
+    const gk = `${r.src}\u0000${String(r.group).trim() || '0'}`;
+    if (!groups.has(gk)) { groups.set(gk, {src: r.src, pages: [], invoice_no: '', ngay_nhap: ''}); if (!order.has(r.src)) order.set(r.src, []); order.get(r.src).push(gk); }
+    const g = groups.get(gk);
+    g.pages.push(r.pageIndex);
+    if (String(r.invoice_no).trim() && !g.invoice_no) g.invoice_no = String(r.invoice_no).trim();
+    if (String(r.ngay_nhap).trim() && !g.ngay_nhap) g.ngay_nhap = String(r.ngay_nhap).trim();
+  }
+  const missing = [...order.keys()].filter((s) => !getPdf(s));
+  if (missing.length) {
+    alertBox('Thiếu file PDF gốc', `Chưa mở (các) file PDF gốc sau để tách:\n${missing.join('\n')}\n\nDùng “Chọn file PDF...” hoặc “Quét thư mục PDF” để mở đúng file PDF gốc (giữ nguyên tên file), rồi bấm tách lại.`, 'Lỗi');
+    return;
+  }
+  const nUnknown = [...groups.values()].filter((g) => !g.invoice_no).length;
+  if (nUnknown && !(await confirmBox('Phiếu chưa có Số Invoice', `Có ${nUnknown} phiếu chưa có Số Invoice - file tách ra sẽ mang tên "UNKNOWN - ...".\n\nVẫn tách tiếp?`, 'Vẫn tách'))) return;
+
+  const outDir = await getOutDir();
+  if (outDir === undefined) return;
+  const existing = new Set();
+  if (outDir) { try { for await (const k of outDir.keys()) existing.add(k.toLowerCase()); } catch {} }
+
+  setRunning(true); setStatus('Đang tách file PDF...', true);
+  let written = 0; const errors = []; const totalGroups = groups.size; let k = 0;
+  for (const [src, keys] of order) {
+    let reader;
+    try { reader = await PDFLib.PDFDocument.load(getPdf(src).bytes, {ignoreEncryption: true}); }
+    catch (e) { errors.push(`${src}: không đọc được file (${e.message || e})`); continue; }
+    log(`\nĐang tách: ${src}`);
+    const nPages = reader.getPageCount();
+    for (const gk of keys) {
+      const info = groups.get(gk); k++;
+      const pages = [...info.pages].sort((a, b) => a - b).filter((p) => p >= 0 && p < nPages);
+      try {
+        const w = await PDFLib.PDFDocument.create();
+        (await w.copyPages(reader, pages)).forEach((pg) => w.addPage(pg));
+        const bytes = await w.save();
+        const stem = `${sanitize(info.invoice_no)} - ${dateToFilename(info.ngay_nhap)}`;
+        let name = `${stem}.pdf`;
+        if (existing.has(name.toLowerCase())) { let n = 2; while (existing.has(`${stem} (${n}).pdf`.toLowerCase())) n++; name = `${stem} (${n}).pdf`; }
+        existing.add(name.toLowerCase());
+        const blob = new Blob([bytes], {type: 'application/pdf'});
+        if (outDir) {
+          const fh = await outDir.getFileHandle(name, {create: true});
+          const ws = await fh.createWritable(); await ws.write(blob); await ws.close();
+        } else { download(name, blob); await sleep(250); }
+        written++;
+        log(`  -> ${name}  (trang ${pages.map((p) => p + 1).join(', ')})`, 'ok');
+      } catch (e) { errors.push(`${sanitize(info.invoice_no)}: ${e.message || e}`); }
+      setProgress(k, totalGroups);
+    }
+  }
+  setRunning(false); renderTable();
+  const where = outDir ? `thư mục “${outDir.name}”` : 'thư mục Tải xuống (Downloads)';
+  setStatus(`Hoàn tất. Đã tách ${written} phiếu vào ${where}.`);
+  if (errors.length) alertBox('Tách xong nhưng có lỗi', `Đã tách ${written} phiếu, nhưng có ${errors.length} lỗi:\n\n${errors.slice(0, 10).join('\n')}`, 'Cảnh báo');
+  else alertBox('Hoàn tất', `Đã tách ${written} phiếu vào ${where}.`, 'Xong');
+}
+$('btnSplit').onclick = startSplit;
+
+/* ---------------- CSV (giữ định dạng cũ, dùng chung với bản Python) ---------------- */
+function csvCell(v) { v = String(v ?? ''); return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; }
+function parseCsv(text) {
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(cur); cur = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+    else cur += c;
+  }
+  if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+  return rows.filter((r) => r.some((x) => x !== ''));
+}
+async function saveCsv() {
+  if (!state.rows.length) { alertBox('Chưa có dữ liệu', 'Chưa có dữ liệu để lưu.'); return; }
+  if (editing) commitEdit(true);
+  const lines = [['source_pdf', 'page_index', ...COLUMNS].join(',')];
+  for (const r of state.rows) {
+    const v = rowValues(r);
+    v.page_type = r.page_type; v.confidence = r.low ? 'THAP' : 'cao';
+    lines.push([r.src, r.pageIndex, ...COLUMNS.map((c) => v[c])].map(csvCell).join(','));
+  }
+  const blob = new Blob(['\ufeff' + lines.join('\r\n') + '\r\n'], {type: 'text/csv;charset=utf-8'});
+  const d = new Date(); const pad = (x) => String(x).padStart(2, '0');
+  const defName = `pnk_extract_${pad(d.getDate())}${pad(d.getMonth() + 1)}${d.getFullYear()}${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.csv`;
+  if ('showSaveFilePicker' in window) {
+    try {
+      const fh = await window.showSaveFilePicker({suggestedName: defName, startIn: state.scanDir || 'documents', types: [{description: 'CSV', accept: {'text/csv': ['.csv']}}]});
+      const ws = await fh.createWritable(); await ws.write(blob); await ws.close();
+      log(`Đã lưu CSV: ${fh.name}`, 'ok'); setStatus(`Đã lưu CSV: ${fh.name}`);
+    } catch (e) { if (e.name !== 'AbortError') alertBox('Không lưu được CSV', String(e.message || e), 'Lỗi'); }
+  } else { download(defName, blob); log(`Đã lưu CSV: ${defName}`, 'ok'); }
+}
+$('btnSaveCsv').onclick = saveCsv;
+$('btnLoadCsv').onclick = () => $('csvInput').click();
+$('csvInput').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  let table;
+  try { table = parseCsv((await f.text()).replace(/^\ufeff/, '')); } catch (err) { alertBox('Không đọc được CSV', String(err), 'Lỗi'); return; }
+  if (!table.length) return;
+  const head = table[0].map((h) => h.trim());
+  const recs = table.slice(1).map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
+  const base = (s) => String(s || '').trim().split(/[\\/]/).pop();
+
+  // tự mở PDF gốc còn thiếu nếu tìm thấy trong thư mục quét
+  const need = [...new Set(recs.map((r) => base(r.source_pdf) || base(r.file)).filter(Boolean))].filter((n) => !getPdf(n));
+  if (need.length && state.scanDir && (await ensurePerm(state.scanDir, 'read', true))) {
+    for (const n of need) { try { const fh = await state.scanDir.getFileHandle(n); await addPdfFile(n, await fh.getFile()); } catch {} }
+    renderChips();
+  }
+  state.rows = []; state.sel = -1; $('autoGroup').checked = false;
+  const missing = new Set();
+  for (const r of recs) {
+    let src = base(r.source_pdf) || base(r.file);
+    if (!src) { if (state.pdfs.length === 1) src = state.pdfs[0].name; else missing.add('(dòng không ghi tên file PDF gốc)'); }
+    else if (!getPdf(src)) missing.add(src);
+    const pageIndex = parseInt(r.page_index, 10) || 0;
+    const low = r.confidence !== undefined
+      ? CONF_LOW_WORDS.includes(String(r.confidence).trim().toUpperCase())
+      : [r.confidence_ngay_nhap, r.confidence_invoice_no].some((x) => String(x || '').trim().toLowerCase() === 'low');
+    let pt = String(r.page_type || '').trim(); pt = PAGE_TYPE_CODE[pt] || pt || 'header';
+    state.rows.push(makeRow(src || '', pageIndex, {group: String(r.group ?? '').trim() || pageIndex + 1, page_type: pt,
+      invoice_no: r.invoice_no, ngay_nhap: r.ngay_nhap, supplier: r.supplier, low, notes: r.notes}));
+  }
+  renderTable(); if (state.rows.length) selectRow(0);
+  let msg = `Đã nạp ${recs.length} dòng từ CSV: ${f.name}`;
+  if (missing.size) {
+    msg += `\n\nCẢNH BÁO: chưa mở được file PDF gốc cho: ${[...missing].join(', ')}. Hãy dùng “Chọn file PDF...” để chọn lại nếu muốn xem ảnh / tách lại các phiếu này.`;
+    alertBox('Đã nạp CSV', msg, 'Cảnh báo');
+  }
+  log(msg); setStatus(`Đã nạp CSV (${recs.length} dòng).`);
+};
+$('btnClear').onclick = async () => {
+  if (!state.rows.length) return;
+  if (!(await confirmBox('Xóa hết bảng', 'Xóa toàn bộ dữ liệu trong bảng?', 'Xóa'))) return;
+  state.rows = []; state.sel = -1; renderTable(); showPreview(); setProgress(0, 0); setStatus('Đã xóa bảng.');
+};
+
+/* ---------------- Cài đặt ---------------- */
+function refreshMode() {
+  const p = state.settings.provider;
+  $('modeDot').className = 'dot ' + p;
+  let extra = '';
+  if (p === 'gemini') extra = state.settings.gemini_key ? ' · key riêng máy này' : state.cloudKey ? ' · key hệ thống' : ' · chưa có key';
+  if (p === 'claude') extra = state.settings.claude_key ? '' : ' · chưa có key';
+  $('modeTxt').innerHTML = `${esc(PROVIDERS[p].short)}<small>${esc(extra)}</small>`;
+  $('extractLbl').textContent = p === 'manual' ? '1. Tạo bảng để nhập tay' : '1. Đọc dữ liệu';
+}
+function refreshSettingsDirs() {
+  const set = (id, h) => { const el = $(id); el.textContent = h ? h.name : '(chưa chọn)'; el.classList.toggle('none', !h); };
+  set('scanDirName', state.scanDir); set('outDirName', state.outDir);
+  if (!hasFS) { $('pickScanDir').disabled = $('pickOutDir').disabled = true; $('dirNote').textContent = 'Trình duyệt này không hỗ trợ chọn thư mục — file tách sẽ được tải về thư mục Downloads. Dùng Chrome hoặc Edge để ghi thẳng vào thư mục.'; }
+}
+let pendingProv;
+function syncProvFields() {
+  const p = pendingProv;
+  $('fGemKey').style.display = $('fGemModel').style.display = p === 'gemini' ? '' : 'none';
+  $('fClKey').style.display = $('fClModel').style.display = p === 'claude' ? '' : 'none';
+  $('saveKeys').parentElement.style.display = p === 'manual' ? 'none' : '';
+}
+function openSettings() {
+  const s = state.settings; pendingProv = s.provider;
+  $('provList').innerHTML = Object.entries(PROVIDERS).map(([code, v]) =>
+    `<label><input type="radio" name="prov" value="${code}" ${code === s.provider ? 'checked' : ''}><b>${esc(v.label)}</b><small>${esc(v.note)}</small></label>`).join('');
+  $('provList').querySelectorAll('input').forEach((r) => { r.onchange = () => { pendingProv = r.value; syncProvFields(); }; });
+  $('gemKey').value = s.gemini_key || state.cloudKey || ''; $('gemModel').value = s.gemini_model || 'Tự động';
+  $('clKey').value = s.claude_key || ''; $('clModel').value = s.claude_model || CLAUDE_DEFAULT_MODEL;
+  $('saveKeys').checked = !!s.save_keys;
+  const cloud = window.pnkCloud;
+  $('cloudRow').style.display = cloud && cloud.isAdmin() ? '' : 'none';
+  $('cloudKey').checked = false;
+  $('cloudNote').textContent = state.cloudKey ? 'Hệ thống đang có key dùng chung.' : 'Hệ thống chưa có key dùng chung.';
+  refreshSettingsDirs(); syncProvFields();
+  $('setMask').classList.add('show');
+}
+function closeSettings() { $('setMask').classList.remove('show'); }
+$('setCancel').onclick = closeSettings;
+$('setSave').onclick = async () => {
+  const gk = $('gemKey').value.trim();
+  if ($('cloudKey').checked && window.pnkCloud) {
+    try { await window.pnkCloud.saveKey(gk); state.cloudKey = gk; toast('Đã lưu key lên hệ thống cho mọi tài khoản.'); }
+    catch (e) { alertBox('Không lưu được lên hệ thống', String(e.message || e), 'Lỗi'); return; }
+  }
+  Object.assign(state.settings, {provider: pendingProv, gemini_key: gk === state.cloudKey ? '' : gk, gemini_model: $('gemModel').value.trim() || 'Tự động',
+    claude_key: $('clKey').value.trim(), claude_model: $('clModel').value.trim() || CLAUDE_DEFAULT_MODEL, save_keys: $('saveKeys').checked});
+  saveSettings(); refreshMode(); closeSettings(); toast('Đã lưu cài đặt.');
+};
+document.querySelectorAll('[data-eye]').forEach((b) => { b.onclick = () => { const i = $(b.dataset.eye); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.textContent = show ? 'Ẩn' : 'Hiện'; }; });
+$('pickScanDir').onclick = async () => {
+  try { state.scanDir = await window.showDirectoryPicker({id: 'pnk-scan', mode: 'readwrite'}); await idb.set('scanDir', state.scanDir); refreshSettingsDirs(); } catch {}
+};
+$('pickOutDir').onclick = async () => {
+  try { state.outDir = await window.showDirectoryPicker({id: 'pnk-out', mode: 'readwrite'}); await idb.set('outDir', state.outDir); refreshSettingsDirs(); } catch {}
+};
+$('modeChip').onclick = openSettings;
+$('setBtn').onclick = openSettings;
+['setMask'].forEach((id) => $(id).addEventListener('mousedown', (e) => { if (e.target.id === id) $(id).classList.remove('show'); }));
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === ',') { e.preventDefault(); openSettings(); }
+  if (e.key === 'Escape') closeSettings();
+});
+
+/* ---------------- bố cục: kéo chia khung, nhật ký ---------------- */
+function applyLayout() {
+  $('work').style.setProperty('--left', `${state.settings.left_w}%`);
+  $('logbox').classList.toggle('closed', !!state.settings.log_closed);
+  $('logToggleTxt').textContent = state.settings.log_closed ? 'Mở rộng ▸' : 'Thu gọn ▾';
+}
+$('logHead').onclick = () => { state.settings.log_closed = !state.settings.log_closed; saveSettings(); applyLayout(); };
+(() => {
+  const sp = $('splitter'), work = $('work');
+  sp.addEventListener('pointerdown', (e) => {
+    sp.setPointerCapture(e.pointerId); sp.classList.add('drag');
+    const move = (ev) => { const r = work.getBoundingClientRect(); const pct = Math.min(80, Math.max(30, ((ev.clientX - r.left) / r.width) * 100)); state.settings.left_w = Math.round(pct * 10) / 10; work.style.setProperty('--left', `${state.settings.left_w}%`); };
+    const up = () => { sp.classList.remove('drag'); sp.removeEventListener('pointermove', move); sp.removeEventListener('pointerup', up); saveSettings(); };
+    sp.addEventListener('pointermove', move); sp.addEventListener('pointerup', up);
+  });
+})();
+window.addEventListener('beforeunload', (e) => { if (state.running) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ---------------- khởi động ---------------- */
+async function init() {
+  loadSettings(); applyLayout(); refreshMode(); renderTable();
+  if (window.pnkCloud) { try { state.cloudKey = (await window.pnkCloud.loadKey()) || ''; } catch (e) { log('(Không đọc được key hệ thống: ' + (e.message || e) + ')', 'warn'); } refreshMode(); }
+  if (hasFS) {
+    state.scanDir = (await idb.get('scanDir')) || null;
+    state.outDir = (await idb.get('outDir')) || null;
+  }
+  refreshSettingsDirs();
+  log('Sẵn sàng. Chọn file PDF hoặc bấm “Quét thư mục PDF”.');
+  if (state.scanDir) await scanFolder(true);   // tự quét nếu trình duyệt còn giữ quyền
+  if (!state.pdfs.length && state.scanDir) setStatus(`Bấm “Quét thư mục PDF” để mở các file trong “${state.scanDir.name}”.`);
+}
+// chạy sau khi guard.js xác nhận đăng nhập
+let started = false;
+const go = () => { if (!started) { started = true; init(); } };
+if (window.userAccess && window.pnkCloud) go();
+else document.addEventListener('pnk-ready', go, {once: true});
+// dự phòng: nếu không kết nối được Firestore thì vẫn mở app sau 4 giây (dùng key lưu trên máy)
+document.addEventListener('user-access-ready', () => setTimeout(go, 4000), {once: true});
+if (window.userAccess) setTimeout(go, 4000);
+
+</script>
+<script type="module">
+// Kết nối Firestore (dùng chung cấu hình của site) để đọc/lưu key Gemini dùng chung: settings/tach-pnk
+import { db, getSession, isAdmin, loadUser } from './membership.js';
+import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+const ref = doc(db, 'settings', 'tach-pnk');
+let admin = false;
+window.pnkCloud = {
+  isAdmin: () => admin,
+  async loadKey() { const s = await getDoc(ref); return s.exists() ? String(s.data().geminiKey || '') : ''; },
+  async saveKey(key) {
+    if (!admin) throw new Error('Chỉ Admin được lưu key dùng chung.');
+    await setDoc(ref, { geminiKey: key, updatedBy: (getSession() || {}).username || '', updatedAt: serverTimestamp() }, { merge: true });
+  },
+};
+async function ready() {
+  try { admin = isAdmin(await loadUser((getSession() || {}).username || '')); } catch (e) { admin = false; }
+  document.dispatchEvent(new Event('pnk-ready'));
+}
+if (window.userAccess) ready(); else document.addEventListener('user-access-ready', ready, { once: true });
+</script>
+<script type="module" src="guard.js"></script>
+</body>
+</html>

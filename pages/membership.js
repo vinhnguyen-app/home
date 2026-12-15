@@ -123,7 +123,10 @@ export async function loadFeatureCatalog() {
 // Danh mục ứng dụng (settings/apps): mỗi usercode là 1 ứng dụng web có tên và mô tả.
 // Trả về map { code: { name, description } }
 // Ứng dụng có sẵn trong repo, luôn có trong danh mục (settings/apps có thể ghi đè tên, mô tả)
-const BUILTIN_APPS = { 'cham-cong': { name: 'Chấm công', description: 'Bảng chấm công cá nhân theo tháng: giờ công, OT, ca đêm, ngày lễ, hệ số' } };
+const BUILTIN_APPS = {
+  'cham-cong': { name: 'Chấm công', description: 'Bảng chấm công cá nhân theo tháng: giờ công, OT, ca đêm, ngày lễ, hệ số' },
+  'tach-phieu-nhap-kho': { name: 'Tách phiếu nhập kho', description: 'Đọc PDF scan phiếu nhập kho (Gemini / Claude / nhập tay) và tách thành từng file theo Số Invoice - Ngày nhập' }
+};
 let appsPromise = null;
 export function loadAppCatalog() {
   if (!appsPromise) {
