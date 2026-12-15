@@ -886,7 +886,7 @@
             <div id="fbSpinner" class="hidden text-indigo-500 text-2xl"><i class="fa-solid fa-spinner fa-spin"></i></div>
             <p id="fbOverlayMsg" class="text-sm text-slate-600 leading-relaxed"></p>
             <button id="fbLoginBtn" onclick="fbLogin()" class="hidden w-full flex items-center justify-center gap-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold py-3 rounded-2xl shadow-sm"><i class="fa-brands fa-google text-rose-500"></i> Đăng nhập bằng Google</button>
-            <button id="fbRetryBtn" onclick="fbFirstMigration()" class="hidden w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-2xl">Thử lại</button>
+            <button id="fbRetryBtn" onclick="fbBase ? fbFirstMigration() : location.reload()" class="hidden w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-2xl">Thử lại</button>
             <button id="fbLogoutBtn" onclick="fbLogout()" class="hidden w-full text-sm font-bold text-slate-500 hover:text-rose-600 py-1">Đăng xuất / đổi tài khoản</button>
         </div>
     </div>
@@ -977,7 +977,7 @@
 const SECRET = 'doi-mat-khau-nay';
 
 // >>> FIREBASE: app online đăng nhập Google, Apps Script kiểm tra đúng người nhà mới cho dùng <<<
-const FIREBASE_API_KEY = 'AIzaSyCszH-Yg-FZfRGUDM2p_f85CFeia6Z8S0o';
+const FIREBASE_API_KEY = 'AIzaSyBbcGleQ0z1thJ8Ya0nlr-F2zOeW8IWAuo';
 const ALLOWED_EMAILS = ['thicckhq@gmail.com'];   // thêm người nhà: 'a@gmail.com', 'b@gmail.com'
 
 // >>> EMAIL NHẮC LỊCH (bảng KeHoach) <<<
@@ -4295,7 +4295,7 @@ function authOk_(b) {
             document.getElementById('fbSpinner').classList.toggle('hidden', kind !== 'loading');
             document.getElementById('fbLoginBtn').classList.toggle('hidden', kind !== 'login');
             document.getElementById('fbRetryBtn').classList.toggle('hidden', kind !== 'error');
-            document.getElementById('fbLogoutBtn').classList.toggle('hidden', !(kind === 'denied' || kind === 'error'));
+            document.getElementById('fbLogoutBtn').classList.add('hidden');
         }
         function showFileModeNotice() {
             const box = document.getElementById('historyNotice');
@@ -4306,15 +4306,14 @@ function authOk_(b) {
         function fbInit() {
             try {
                 firebase.initializeApp(FIREBASE_CONFIG);
-                fbAuth = firebase.auth();
                 fbDb = firebase.firestore();
                 fbDb.settings({ ignoreUndefinedProperties: true, merge: true });
                 fbDb.enablePersistence({ synchronizeTabs: true }).catch(() => {});   // lưu đệm trên máy: mở là có dữ liệu, mất mạng vẫn dùng được
             } catch (e) { setSyncState('err', 'Không khởi động được Firebase: ' + e.message); return; }
             setSyncState('busy', 'Đang kết nối Firebase...');
-            if (!fbHadCache) showFbOverlay('loading', 'Đang mở...');
-            fbAuth.getRedirectResult().catch(e => showFbOverlay('login', 'Đăng nhập chưa thành công: ' + esc(e.message)));
-            fbAuth.onAuthStateChanged(onFbUser);
+            // Không đăng nhập Google: quyền xem do bước đăng nhập của app (guard.js) quyết định
+            if (!fbHadCache) showFbOverlay('loading', 'Đang tải dữ liệu...');
+            fbSubscribe();
         }
         async function fbLogin() {
             const pv = new firebase.auth.GoogleAuthProvider();
@@ -4383,7 +4382,7 @@ function authOk_(b) {
                     if (pend) setTimeout(fbBackupNow, 3000);   // lần trước chưa kịp sao lưu sang Sheet
                 }
             }, err => {
-                if (err.code === 'permission-denied') showFbOverlay('denied', `Tài khoản <b>${esc(fbUser ? fbUser.email : '')}</b> chưa được cấp quyền (Firestore Rules).`);
+                if (err.code === 'permission-denied') showFbOverlay('error', 'Firestore chưa cho phép đọc sổ học tập (kiểm tra Firestore Rules).');
                 else setSyncState('err', 'Lỗi Firebase: ' + err.message);
             });
         }
@@ -4394,7 +4393,7 @@ function authOk_(b) {
         }
         async function fbPushNow() {
             clearTimeout(fbTimer); fbTimer = null;
-            if (!fbUser || !fbDb) return false;
+            if (!fbDb) return false;
             if (!fbBase) { fbDeferred = true; return false; }
             const batch = fbDb.batch(), col = kidsCol(), ids = new Set();
             let n = 0;
@@ -4402,7 +4401,7 @@ function authOk_(b) {
                 ids.add(st.id);
                 const j = canon(st);
                 if (j !== fbLast[st.id] || fbOrder[st.id] !== i) {
-                    batch.set(col.doc(st.id), { data: JSON.parse(JSON.stringify(st)), order: i, updatedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedBy: fbUser.email });
+                    batch.set(col.doc(st.id), { data: JSON.parse(JSON.stringify(st)), order: i, updatedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedBy: fbUser ? fbUser.email : 'app' });
                     fbLast[st.id] = j; fbOrder[st.id] = i; n++;
                 }
             });
@@ -4428,7 +4427,7 @@ function authOk_(b) {
         }
         async function fbBackupNow() {
             clearTimeout(fbBackupTimer);
-            if (!syncCfg.url || !fbUser) return;
+            if (!syncConfigured()) return;
             try {
                 await syncRequest({ action: 'save', savedAt: Date.now(), baseTs: 0, force: true, imgs: {}, data: studentsData }, 120000);
                 try { localStorage.removeItem('fb_backup_pending'); } catch (e) {}
