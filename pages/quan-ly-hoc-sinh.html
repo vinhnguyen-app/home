@@ -191,6 +191,7 @@
                     <p class="text-xs text-slate-500">Quản lý lịch học chính khóa (Sáng/Chiều) và lịch học thêm theo từng tiết</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="openSubjectListModal()" class="w-full sm:w-auto flex items-center justify-center gap-2 bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 px-4 py-2 rounded-xl text-sm font-bold transition"><i class="fa-solid fa-book text-indigo-600"></i> Danh sách môn học</button>
                     <button onclick="openTtImport()" class="w-full sm:w-auto flex items-center justify-center gap-2 bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 px-4 py-2 rounded-xl text-sm font-bold transition"><i class="fa-solid fa-file-import text-indigo-600"></i> Nhập TKB cả tuần</button>
                     <button id="ttCopyBtn" onclick="copyTimetableFromPrev()" class="hidden w-full sm:w-auto items-center justify-center gap-2 bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-50 px-4 py-2 rounded-xl text-sm font-bold transition"><i class="fa-regular fa-copy"></i> Sao chép TKB từ năm trước</button>
                     <button onclick="openTimetableModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-sm font-bold shadow-md shadow-indigo-200 transition flex items-center justify-center gap-2 w-full sm:w-auto">
@@ -594,8 +595,16 @@
                 </div>
 
                 <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="block text-xs font-bold text-slate-600">Chọn môn từ danh sách</label>
+                        <button type="button" onclick="openSubjectListModal()" class="text-[11px] font-bold text-indigo-600 hover:underline"><i class="fa-solid fa-list mr-1"></i>Sửa danh sách môn</button>
+                    </div>
+                    <div id="ttSubjectPicks" class="flex flex-wrap gap-1.5"></div>
+                </div>
+                <div>
                     <label class="block text-xs font-bold text-slate-600 mb-1">Tên Môn Học</label>
-                    <input type="text" id="ttSubject" placeholder="Ví dụ: Toán, Ngữ Văn, Tiếng Anh..." required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <input type="text" id="ttSubject" list="ttSubjectOptions" oninput="onTtSubjectInput()" placeholder="Ví dụ: Toán, Ngữ Văn, Tiếng Anh..." required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <datalist id="ttSubjectOptions"></datalist>
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
@@ -622,6 +631,29 @@
                     </div>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- MODAL: DANH SÁCH MÔN HỌC CỦA HỌC SINH (tên môn + giáo viên, dùng để chọn khi sửa TKB) -->
+    <div id="subjectListModal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center hidden p-0 sm:p-4">
+        <div class="bg-white rounded-t-3xl sm:rounded-3xl modal-box max-w-lg w-full p-6 shadow-2xl space-y-4">
+            <div class="flex justify-between items-center border-b pb-3">
+                <div>
+                    <h3 class="font-bold text-slate-800 text-lg">Danh sách môn học</h3>
+                    <p id="subjListFor" class="text-xs text-slate-500"></p>
+                </div>
+                <button onclick="closeModal('subjectListModal')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <div class="grid grid-cols-[1fr_1fr_auto] gap-2 text-[11px] font-bold text-slate-500 px-1"><span>Tên môn học</span><span>Giáo viên</span><span class="w-8"></span></div>
+            <div id="subjListRows" class="space-y-2 max-h-[50vh] overflow-y-auto pr-1"></div>
+            <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="addSubjectRow()" class="px-3 py-2 text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-xl"><i class="fa-solid fa-plus mr-1"></i>Thêm môn</button>
+                <button type="button" onclick="importSubjectsFromTimetable()" class="px-3 py-2 text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 rounded-xl" title="Lấy các môn và giáo viên đã có trong thời khóa biểu của bé"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Lấy từ thời khóa biểu</button>
+            </div>
+            <div class="flex justify-end space-x-2 pt-2 border-t">
+                <button type="button" onclick="closeModal('subjectListModal')" class="px-4 py-2 text-xs font-bold text-slate-500 hover:bg-slate-100 rounded-xl">Hủy</button>
+                <button type="button" onclick="saveSubjectList()" class="px-5 py-2 text-xs font-bold bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 shadow-md">Lưu danh sách</button>
+            </div>
         </div>
     </div>
 
@@ -2351,6 +2383,7 @@ function authOk_(b) {
                 titleEl.innerText = 'Thêm Tiết Học / Học Thêm';
                 deleteBtn.classList.add('hidden');
             }
+            renderTtSubjectPicks();
             document.getElementById('timetableModal').classList.remove('hidden');
         }
 
@@ -2382,6 +2415,96 @@ function authOk_(b) {
             saveData();
             renderTimetable();
             closeModal('timetableModal');
+        }
+
+        // --- DANH SÁCH MÔN HỌC CỦA TỪNG HỌC SINH (student.subjects = [{id, name, teacher}]) ---
+        function getSubjectList(st) {
+            st = st || getCurrentStudent();
+            return Array.isArray(st.subjects) ? st.subjects : [];
+        }
+        function subjKey(s) { return String(s || '').trim().toLowerCase(); }
+
+        function renderTtSubjectPicks() {
+            const list = getSubjectList();
+            const box = document.getElementById('ttSubjectPicks');
+            const cur = subjKey(document.getElementById('ttSubject').value);
+            const curT = subjKey(document.getElementById('ttTeacher').value);
+            box.innerHTML = list.length ? list.map((s, i) => {
+                const on = subjKey(s.name) === cur && (!s.teacher || subjKey(s.teacher) === curT);
+                return `<button type="button" onclick="pickTtSubject(${i})" class="px-2.5 py-1.5 rounded-lg border text-xs font-bold transition ${on ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-slate-200 text-slate-700 hover:border-indigo-400 hover:bg-indigo-50'}">${esc(s.name)}${s.teacher ? `<span class="font-medium ${on ? 'text-white/80' : 'text-slate-400'}"> · ${esc(s.teacher)}</span>` : ''}</button>`;
+            }).join('') : `<p class="text-xs text-slate-400">Chưa có danh sách môn. Bấm "Sửa danh sách môn" để tạo, hoặc gõ tên môn bên dưới.</p>`;
+            document.getElementById('ttSubjectOptions').innerHTML = list.map(s => `<option value="${esc(s.name)}">${esc(s.teacher || '')}</option>`).join('');
+        }
+        function pickTtSubject(i) {
+            const s = getSubjectList()[i]; if (!s) return;
+            document.getElementById('ttSubject').value = s.name;
+            document.getElementById('ttTeacher').value = s.teacher || '';
+            renderTtSubjectPicks();
+        }
+        // Gõ đúng tên một môn trong danh sách thì tự điền giáo viên của môn đó
+        function onTtSubjectInput() {
+            const k = subjKey(document.getElementById('ttSubject').value);
+            const hits = getSubjectList().filter(s => subjKey(s.name) === k);
+            if (hits.length === 1 && hits[0].teacher) document.getElementById('ttTeacher').value = hits[0].teacher;
+            renderTtSubjectPicks();
+        }
+
+        function subjectRowHtml(s) {
+            const inp = 'w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500';
+            return `<div class="subj-row grid grid-cols-[1fr_1fr_auto] gap-2 items-center">
+                <input type="text" class="subj-name ${inp}" placeholder="Toán, Ngữ Văn..." value="${esc(s.name || '')}">
+                <input type="text" class="subj-teacher ${inp}" placeholder="Cô Lan / Thầy Nam..." value="${esc(s.teacher || '')}">
+                <button type="button" onclick="this.closest('.subj-row').remove()" class="w-8 h-8 rounded-lg text-rose-500 hover:bg-rose-50" title="Xóa môn"><i class="fa-solid fa-trash text-xs"></i></button>
+            </div>`;
+        }
+        function openSubjectListModal() {
+            const st = getCurrentStudent();
+            document.getElementById('subjListFor').innerText = 'Của ' + st.name + ' · dùng để chọn nhanh khi thêm/sửa tiết học';
+            const list = getSubjectList(st);
+            document.getElementById('subjListRows').innerHTML = (list.length ? list : [{}]).map(subjectRowHtml).join('');
+            document.getElementById('subjectListModal').classList.remove('hidden');
+        }
+        function addSubjectRow(s) {
+            const rows = document.getElementById('subjListRows');
+            rows.insertAdjacentHTML('beforeend', subjectRowHtml(s || {}));
+            if (!s) rows.lastElementChild.querySelector('.subj-name').focus();
+        }
+        function readSubjectRows() {
+            return [...document.querySelectorAll('#subjListRows .subj-row')].map(r => ({
+                name: r.querySelector('.subj-name').value.trim(), teacher: r.querySelector('.subj-teacher').value.trim() }));
+        }
+        // Lấy các cặp môn + giáo viên từ thời khóa biểu mọi năm của bé, bỏ trùng với danh sách đang có
+        function importSubjectsFromTimetable() {
+            const st = getCurrentStudent();
+            const have = new Set(readSubjectRows().filter(r => r.name).map(r => subjKey(r.name) + '|' + subjKey(r.teacher)));
+            const years = Object.keys(st.academicYears || {}).sort().reverse();
+            const found = [];
+            years.forEach(y => (st.academicYears[y].timetable || []).forEach(t => {
+                const name = String(t.subject || '').trim(); if (!name) return;
+                const k = subjKey(name) + '|' + subjKey(t.teacher);
+                if (have.has(k)) return; have.add(k);
+                found.push({ name, teacher: String(t.teacher || '').trim() });
+            }));
+            if (!found.length) { showToast('Danh sách môn học', 'Không có môn mới nào trong thời khóa biểu'); return; }
+            document.querySelectorAll('#subjListRows .subj-row').forEach(r => { if (!r.querySelector('.subj-name').value.trim() && !r.querySelector('.subj-teacher').value.trim()) r.remove(); });
+            found.forEach(addSubjectRow);
+            showToast('Danh sách môn học', `Đã thêm ${found.length} môn từ thời khóa biểu, bấm "Lưu danh sách" để lưu`);
+        }
+        function saveSubjectList() {
+            const st = getCurrentStudent();
+            const seen = new Set(), old = getSubjectList(st);
+            st.subjects = readSubjectRows().filter(r => {
+                if (!r.name) return false;
+                const k = subjKey(r.name) + '|' + subjKey(r.teacher);
+                if (seen.has(k)) return false; seen.add(k); return true;
+            }).map((r, i) => {
+                const prev = old.find(o => subjKey(o.name) === subjKey(r.name) && subjKey(o.teacher) === subjKey(r.teacher));
+                return { id: prev && prev.id ? prev.id : Date.now() + i, name: r.name, teacher: r.teacher };
+            });
+            saveData();
+            closeModal('subjectListModal');
+            if (!document.getElementById('timetableModal').classList.contains('hidden')) renderTtSubjectPicks();
+            showToast('Đã lưu danh sách môn học', `${st.subjects.length} môn cho ${st.name}`);
         }
 
         // --- SECTION 2: GRADES & EVALUATION ---
