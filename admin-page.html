@@ -784,6 +784,21 @@
                         </div>
                     </div>
 
+                    <!-- Thông tin DN mặc định cho ứng dụng Check TK (lưu ở Firestore: settings/check-tk { company }) -->
+                    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                        <div class="p-6 space-y-4">
+                            <div>
+                                <h3 class="text-base font-bold text-slate-900 dark:text-white">Thông tin Doanh nghiệp · Check TK</h3>
+                                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Giá trị mặc định để kiểm tra tờ khai trong ứng dụng Check TK. Để trống một trường thì ứng dụng bỏ qua, không kiểm tra trường đó.</p>
+                            </div>
+                            <div id="checktk-company-fields" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+                            <p id="checktk-company-note" class="text-xs text-slate-500 dark:text-slate-400"></p>
+                        </div>
+                        <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700 flex justify-end rounded-b-2xl">
+                            <button type="button" onclick="saveCheckTkCompany()" class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-xl shadow-sm">Lưu thông tin DN</button>
+                        </div>
+                    </div>
+
                     <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm divide-y divide-slate-200 dark:divide-slate-700">
                         <div class="p-6 space-y-4">
                             <h3 class="text-base font-bold text-slate-900 dark:text-white">Thông tin chung</h3>
@@ -1566,6 +1581,67 @@
             }
         }
 
+        // Thông tin DN mặc định của ứng dụng Check TK: settings/check-tk { company: {...} }
+        // Khóa trường phải khớp companyFields trong pages/check-tk/js/config.js
+        const CHECKTK_FIELDS = [
+            { key: 'mst', label: 'Mã số thuế' },
+            { key: 'tenDN', label: 'Tên DN nhập khẩu' },
+            { key: 'diaChiDN', label: 'Địa chỉ DN nhập khẩu', wide: true },
+            { key: 'maNuoc', label: 'Mã nước nhập khẩu' },
+            { key: 'dichBT', label: 'Đích bảo thuế' },
+            { key: 'maDDLuuKho', label: 'Mã địa điểm lưu kho' },
+            { key: 'tenDDLuuKho', label: 'Tên địa điểm lưu kho' },
+            { key: 'maDDDoHang', label: 'Mã địa điểm dỡ hàng' },
+            { key: 'tenDDDoHang', label: 'Tên địa điểm dỡ hàng' }
+        ];
+        function renderCheckTkFields(company) {
+            const host = document.getElementById('checktk-company-fields');
+            if (!host) return;
+            host.innerHTML = CHECKTK_FIELDS.map(f => `
+                <div class="${f.wide ? 'sm:col-span-2' : ''}">
+                    <label class="block text-xs font-medium text-slate-500 mb-1.5" for="checktk-${f.key}">${f.label}</label>
+                    <input id="checktk-${f.key}" type="text" spellcheck="false" placeholder="Trống: không kiểm tra" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-300 dark:border-slate-600 text-sm outline-none">
+                </div>`).join('');
+            CHECKTK_FIELDS.forEach(f => { document.getElementById('checktk-' + f.key).value = (company && company[f.key]) || ''; });
+        }
+        function checkTkNote(data) {
+            const el = document.getElementById('checktk-company-note');
+            if (!el) return;
+            if (!data || !data.company) { el.textContent = 'Chưa có trên Firestore: ứng dụng đang dùng giá trị mặc định trong mã nguồn.'; return; }
+            let when = '';
+            if (data.updatedAt && data.updatedAt.toDate) when = ' lúc ' + data.updatedAt.toDate().toLocaleString('vi-VN');
+            el.textContent = 'Đã lưu trên Firestore' + (data.updatedBy ? ', cập nhật bởi ' + data.updatedBy : '') + when + '.';
+        }
+        async function loadCheckTkCompany() {
+            renderCheckTkFields(null);
+            try {
+                const { db, doc, getDoc } = await fsReady;
+                const snap = await getDoc(doc(db, 'settings', 'check-tk'));
+                const data = snap.exists() ? snap.data() : {};
+                renderCheckTkFields(data.company);
+                checkTkNote(data);
+            } catch (err) {
+                console.warn('Không đọc được settings/check-tk:', err);
+                const el = document.getElementById('checktk-company-note');
+                if (el) el.textContent = 'Không đọc được thông tin DN: ' + (err.message || err);
+            }
+        }
+        async function saveCheckTkCompany() {
+            const company = {};
+            CHECKTK_FIELDS.forEach(f => { company[f.key] = document.getElementById('checktk-' + f.key).value.trim(); });
+            try {
+                const { db, doc, setDoc, serverTimestamp } = await fsReady;
+                const by = currentAdmin ? currentAdmin.username : null;
+                await setDoc(doc(db, 'settings', 'check-tk'), { company, updatedAt: serverTimestamp(), updatedBy: by }, { merge: true });
+                checkTkNote({ company, updatedBy: by, updatedAt: { toDate: () => new Date() } });
+                await addAuditLog('Cập nhật thông tin DN (Check TK)', 'Thành công');
+                showToast('Đã lưu thông tin DN!', 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Lỗi khi lưu thông tin DN: ' + (err.message || err), 'error');
+            }
+        }
+
         async function loadFeatureCatalog() {
             try {
                 const { db, doc, getDoc } = await fsReady;
@@ -1632,7 +1708,8 @@
         // Ứng dụng có sẵn trong repo (luôn hiện trong menu Ứng dụng của Admin, kể cả khi chưa lưu vào settings/apps)
         const BUILTIN_APPS = [
             { code: 'cham-cong', name: 'Chấm công', description: 'Bảng chấm công cá nhân theo tháng: giờ công, OT, ca đêm, ngày lễ, hệ số' },
-            { code: 'tach-phieu-nhap-kho', name: 'Tách phiếu nhập kho', description: 'Đọc PDF scan phiếu nhập kho (Gemini / Claude / nhập tay) và tách thành từng file theo Số Invoice - Ngày nhập' }
+            { code: 'tach-phieu-nhap-kho', name: 'Tách phiếu nhập kho', description: 'Đọc PDF scan phiếu nhập kho (Gemini / Claude / nhập tay) và tách thành từng file theo Số Invoice - Ngày nhập' },
+            { code: 'check-tk', name: 'Check TK', description: 'Đối chiếu tờ khai xuất (TKX) với tờ khai nhập đối ứng (TKN): phần đầu, dòng hàng, thông tin DN mặc định' }
         ];
         const withBuiltinApps = list => [...list, ...BUILTIN_APPS.filter(b => !list.some(a => a.code === b.code))];
         const appInfo = code => appCatalog.find(a => a.code === code);
@@ -1996,7 +2073,7 @@
             if (hashTab && document.getElementById('tab-' + hashTab)) switchTab(hashTab);   // vd: admin-page.html#apps
             try {
                 if (!(await verifyAdmin())) return;
-                await Promise.all([loadAccounts(), loadAuditLogs(), loadFeatureCatalog(), loadAppCatalog(), loadPnkGeminiKey()]);
+                await Promise.all([loadAccounts(), loadAuditLogs(), loadFeatureCatalog(), loadAppCatalog(), loadPnkGeminiKey(), loadCheckTkCompany()]);
             } catch (err) {
                 console.error(err);
                 showToast('Không kết nối được Firestore: ' + (err.message || err), 'error');

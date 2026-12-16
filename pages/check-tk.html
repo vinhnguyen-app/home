@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Check TK</title>
+  <!--
+    Ứng dụng "check-tk" (pages/check-tk.html) trong hệ thống vinhnguyen-app.
+    Đối chiếu tờ khai xuất (TKX) với tờ khai nhập đối ứng (TKN) ngay trong trình duyệt, file không gửi đi đâu.
+    Mã nguồn: pages/check-tk/ (config.js: vị trí ô, giá trị chuẩn; core.js: đọc file, quy tắc; app.js: giao diện).
+    Thông tin DN mặc định để kiểm tra lưu trên Firestore: settings/check-tk { company: { mst, tenDN, diaChiDN,
+    maNuoc, maDDLuuKho, tenDDLuuKho, maDDDoHang, tenDDDoHang, dichBT } }. Admin sửa ở trang Admin > Cài đặt hệ thống.
+    guard.js kiểm tra đăng nhập (Admin xem được mọi ứng dụng) + thêm menu Home / Ứng dụng.
+  -->
+  <link rel="stylesheet" href="check-tk/css/style.css?v=1">
+  <style>
+    body { opacity: 0; transition: opacity .2s; } body.ready { opacity: 1; }
+    .who { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); border-left: 1px solid var(--line); padding-left: 10px; }
+    .who-name { font-weight: 600; color: var(--ink); cursor: pointer; }
+    .tag.d { background: #12805c; }
+  </style>
+</head>
+<body data-usercode="check-tk">
+  <header class="bar">
+    <div class="brand">Check TK</div>
+    <div class="files">
+      <span class="chip" id="slotTKX" title="Tờ khai xuất"><b class="tag x">TKX</b><span class="fname">chưa có</span></span>
+      <span class="chip" id="slotTKN" title="Tờ khai nhập"><b class="tag n">TKN</b><span class="fname">chưa có</span></span>
+      <span class="chip" id="slotDN"><b class="tag d">DN</b><span class="fname">đang tải…</span></span>
+      <span class="chip" id="slotRef" title="File tham chiếu Vina - Check TK XNK.xlsb (NPL, NK TaiCho)"><b class="tag r">Tham chiếu</b><span class="fname">chưa nạp</span><button id="btnClearRef" class="x-btn" hidden title="Xóa tham chiếu">×</button></span>
+    </div>
+    <div class="summary" id="summary"></div>
+    <div class="actions">
+      <label class="btn">Chọn tờ khai<input id="fileInput" type="file" accept=".xls,.xlsx,.xlsm" multiple hidden></label>
+      <label class="btn ghost">Nạp tham chiếu<input id="refInput" type="file" accept=".xlsb,.xlsx,.xlsm,.xls" hidden></label>
+      <button id="btnExport" class="btn ghost" disabled>Xuất .xlsx</button>
+      <button id="btnReset" class="btn ghost">Làm mới</button>
+      <div class="who" data-web-switcher><span class="who-name" data-user-name>…</span><button type="button" class="btn ghost small" data-logout>Đăng xuất</button></div>
+    </div>
+  </header>
+
+  <div id="dropHint" class="drop-overlay" hidden>Thả file tờ khai vào đây</div>
+
+  <main>
+    <section id="empty" class="empty-state">
+      <label class="drop" id="drop">
+        <strong>Kéo thả 2 file tờ khai (TKX + TKN) vào bất kỳ đâu trên trang</strong>
+        <span>hoặc bấm “Chọn tờ khai”. Trang tự nhận file nào là xuất, file nào là nhập. File chỉ đọc trên máy này.</span>
+        <span>Thông tin DN dùng để kiểm tra (MST, tên, địa chỉ, địa điểm lưu kho/dỡ hàng, đích bảo thuế…) do Admin cài ở trang Admin &gt; Cài đặt hệ thống. Rê chuột vào ô <b>DN</b> để xem.</span>
+        <span>Nạp thêm file <code>Vina - Check TK XNK.xlsb</code> để kiểm tra mã NPL và loại hình theo NK TaiCho.</span>
+      </label>
+    </section>
+
+    <div id="error" class="alert" hidden></div>
+
+    <section id="result" hidden>
+      <div class="toolbar">
+        <ul class="general" id="general"></ul>
+        <div class="tools">
+          <label class="check"><input type="checkbox" id="onlyIssues"> Chỉ hiện lỗi / cảnh báo</label>
+          <button id="btnUndo" class="btn ghost small" hidden>Khôi phục giá trị gốc (<span id="editCount">0</span>)</button>
+          <span class="emails" id="emails"></span>
+        </div>
+      </div>
+
+      <h2>Phần đầu tờ khai <small>bấm vào giá trị để sửa, Enter để đối chiếu lại</small></h2>
+      <div class="hgrid" id="hgrid"></div>
+
+      <h2>Dòng hàng <small>mỗi ô: dòng trên TKX, dòng giữa TKN, dòng dưới kết quả · ô đỏ lệch, ô vàng cần xem lại</small></h2>
+      <div class="table-wrap">
+        <table class="grid lines" id="tblLines"><thead></thead><tbody></tbody></table>
+      </div>
+    </section>
+  </main>
+
+  <script src="check-tk/js/vendor/xlsx.full.min.js"></script>
+  <script src="check-tk/js/config.js?v=1"></script>
+  <script src="check-tk/js/core.js?v=1"></script>
+  <script src="check-tk/js/app.js?v=1"></script>
+  <script type="module">
+  // Nạp thông tin DN mặc định từ Firestore: settings/check-tk { company: {...} }
+  import { db } from './membership.js';
+  import { doc, getDoc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+  const send = (company, source) => document.dispatchEvent(new CustomEvent('checktk-company', { detail: { company, source } }));
+  try {
+    const snap = await getDoc(doc(db, 'settings', 'check-tk'));
+    const company = snap.exists() ? snap.data().company : null;
+    if (company) send(company, 'Firestore');
+    else send(null, 'chưa có trên Firestore, dùng mặc định trong mã nguồn');
+  } catch (e) {
+    console.warn('Không đọc được settings/check-tk:', e);
+    send(null, 'không đọc được Firestore, dùng mặc định trong mã nguồn');
+  }
+  </script>
+  <script type="module" src="guard.js"></script>
+</body>
+</html>

@@ -125,7 +125,8 @@ export async function loadFeatureCatalog() {
 // Ứng dụng có sẵn trong repo, luôn có trong danh mục (settings/apps có thể ghi đè tên, mô tả)
 const BUILTIN_APPS = {
   'cham-cong': { name: 'Chấm công', description: 'Bảng chấm công cá nhân theo tháng: giờ công, OT, ca đêm, ngày lễ, hệ số' },
-  'tach-phieu-nhap-kho': { name: 'Tách phiếu nhập kho', description: 'Đọc PDF scan phiếu nhập kho (Gemini / Claude / nhập tay) và tách thành từng file theo Số Invoice - Ngày nhập' }
+  'tach-phieu-nhap-kho': { name: 'Tách phiếu nhập kho', description: 'Đọc PDF scan phiếu nhập kho (Gemini / Claude / nhập tay) và tách thành từng file theo Số Invoice - Ngày nhập' },
+  'check-tk': { name: 'Check TK', description: 'Đối chiếu tờ khai xuất (TKX) với tờ khai nhập đối ứng (TKN): phần đầu, dòng hàng, thông tin DN mặc định' }
 };
 let appsPromise = null;
 export function loadAppCatalog() {
