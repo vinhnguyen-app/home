@@ -23,6 +23,17 @@ Quy ước: invoice = commercial invoice; packing = packing list; bill = vận �
 freight = thông báo cước, debit note, hóa đơn cước. Một trang vừa là vận đơn vừa kèm invoice thì chọn loại chiếm phần chính.
 Số viết dạng số JSON (không dấu phẩy ngăn cách nghìn). Trường không có thì để "" hoặc null. Không thêm chữ ngoài JSON.`;
 
+  const PROMPT_VAT = `Bạn đọc hóa đơn giá trị gia tăng (hóa đơn GTGT / hóa đơn điện tử Việt Nam). Trả về DUY NHẤT một JSON:
+{
+ "kind": "vat" (nếu không phải hóa đơn GTGT thì "other"),
+ "invoiceNo": "số hóa đơn", "invoiceSerial": "ký hiệu", "invoiceDate": "dd/mm/yyyy", "currency": "VND/USD...",
+ "sellerName": "", "sellerTaxCode": "", "buyerName": "tên đơn vị mua hàng", "buyerTaxCode": "", "buyerAddress": "",
+ "vatRate": "thuế suất GTGT ghi trên hóa đơn, vd 0%, 8%, 10%, KCT", "vatAmount": số tiền thuế GTGT,
+ "totalBeforeVat": số cộng tiền hàng chưa thuế, "total": số tổng tiền thanh toán,
+ "lines": [{"desc": "tên hàng hóa, dịch vụ", "unit": "đơn vị tính", "qty": số, "price": số, "amount": số thành tiền, "vatRate": "thuế suất của dòng nếu có"}]
+}
+Số viết dạng số JSON (không dấu ngăn cách nghìn; chú ý hóa đơn VN dùng dấu chấm ngăn cách nghìn và dấu phẩy thập phân). Trường không có thì để "" hoặc null. Không thêm chữ ngoài JSON.`;
+
   async function call(method, path, key, body) {
     const res = await fetch(`${BASE}/${path}`, {
       method, headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
@@ -56,11 +67,12 @@ Số viết dạng số JSON (không dấu phẩy ngăn cách nghìn). Trường
   };
 
   /** Đọc 1 file (ArrayBuffer) → JSON thô từ Gemini. */
-  async function readDoc(buf, mime, key) {
+  async function readDoc(buf, mime, key, kind) {
+    const prompt = kind === 'vat' ? PROMPT_VAT : PROMPT;
     if (!key) throw new Error('Chưa có key Gemini (Admin cài ở trang Admin > Cài đặt hệ thống > Key Gemini).');
     const list = await pickModels(key);
     const body = {
-      contents: [{ role: 'user', parts: [{ inline_data: { mime_type: mime, data: b64(buf) } }, { text: PROMPT }] }],
+      contents: [{ role: 'user', parts: [{ inline_data: { mime_type: mime, data: b64(buf) } }, { text: prompt }] }],
       generationConfig: { response_mime_type: 'application/json', temperature: 0 },
     };
     let last = '';

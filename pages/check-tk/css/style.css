@@ -104,5 +104,8 @@ tr.warn .msg, .msg.warn { color: var(--warn); }
 @media (max-width: 1100px) { .hgrid { grid-template-columns: 1fr; } .chip { max-width: none; } }
 @media print { .actions, .tools { display: none; } .bar { position: static; } .table-wrap { max-height: none; } }
 .lines td:not(.name) .ed { display: block; white-space: nowrap; overflow: visible; }
-.lines td.name .ed { width: 440px; max-width: 440px; }
+.lines td.name .ed { width: 440px; max-width: 440px; display: block; -webkit-line-clamp: unset; overflow: visible; white-space: normal; }
 @media (max-width: 1300px) { .lines td.name .ed { width: 320px; max-width: 320px; } }
+/* tên hàng luôn hiện đầy đủ, không cắt bớt */
+.lines td.name .sx, .lines td.name .sn { height: auto; }
+[hidden] { display: none !important; }

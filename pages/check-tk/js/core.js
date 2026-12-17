@@ -390,6 +390,21 @@
     return { type, fileName: '', header, declared: null, lines: [], missing: true };
   }
 
+  // ĐVT trên hóa đơn GTGT (tiếng Việt) → mã ĐVT trên tờ khai
+  const UNIT = { CAI: 'PCE', CHIEC: 'PCE', PCS: 'PCE', PC: 'PCE', PCE: 'PCE', EA: 'PCE', UNIT: 'PCE', KG: 'KGM', KGS: 'KGM', KGM: 'KGM', KILOGAM: 'KGM',
+    MET: 'MTR', M: 'MTR', MTR: 'MTR', CUON: 'ROL', ROLL: 'ROL', ROL: 'ROL', BO: 'SET', SET: 'SET', TAM: 'SHT', SHT: 'SHT', SHEET: 'SHT',
+    HOP: 'BOX', BOX: 'BOX', THUNG: 'CT', CARTON: 'CT', CTN: 'CT', DOI: 'PR', PAIR: 'PR', LIT: 'LTR', LTR: 'LTR', GRAM: 'GRM', G: 'GRM', GRM: 'GRM' };
+  const unitKey = (s) => { const k = unsign(str(s)).toUpperCase().replace(/[^A-Z]/g, ''); return UNIT[k] || k; };
+  /** Tên hàng: các từ của bên ngắn nằm phần lớn (≥ 70%) trong bên dài (bỏ dấu, bỏ mã #&). */
+  function nameLoose(a, b) {
+    const w = (s) => words(str(s).replace(/^[^#]*#&/, '')).filter((x) => x.length > 1);
+    const [p, q] = [w(a), w(b)];
+    if (!p.length || !q.length) return true;
+    const [s1, s2] = p.length <= q.length ? [p, new Set(q)] : [q, new Set(p)];
+    return s1.filter((x) => s2.has(x)).length / s1.length >= 0.7;
+  }
+  const looseAddr = (a, b) => nameLoose(a, b);
+
   // ================= Quy tắc đối chiếu =================
   const eq = (a, b) => norm(a) === norm(b);
   const numEq = (a, b) => a !== null && b !== null && Math.abs(a - b) < 1e-6;
@@ -434,7 +449,6 @@
     if (both && !oversea) {
     ['ptvc', 'dvtKien', 'dvtTL', 'tenDDNhan', 'ddXep', 'tenDDXep', 'plHD', 'pttt', 'term', 'plGia'].forEach((k) => same(k));
     ['kien', 'trongLuong', 'tongTriGia'].forEach((k) => same(k, true));
-    rows.ngayHD && (eq(hx.ngayHD, hn.ngayHD) ? ok('ngayHD') : warn('ngayHD', 'Ngày HĐ hai bên khác nhau'));
 
     // 2. Tên NXK / NNK: so chéo, không dấu
     if (normUnsign(hn.tenNXK) === normUnsign(hx.tenNNK)) ok('tenNXK'); else err('tenNXK', 'Tên NNK trên TKN khác tên NNK trên TKX (đã bỏ dấu)');
@@ -443,12 +457,19 @@
 
     // 3. Sheet kế hoạch: khác với tờ khai → đánh dấu đỏ ngay tại giá trị
     const track = oversea ? null : findTrack(ref, hx, hn, hasX, hasN);
+    const planMissing = [];
     const KH = 'theo kế hoạch';
     const nameIn = (short, full) => { const w = words(short); const have = new Set(words(full)); return !w.length || w.every((x) => have.has(x)); };
     if (!oversea && ref && ref.trackingCount && !track && (hasX || hasN)) {
       warn('stk', hasX ? `Không tìm thấy số TKX ${str(hx.stk)} trong sheet kế hoạch` : `Không tìm thấy hóa đơn ${str(hn.soHD)} trong sheet kế hoạch`);
     }
     if (track) {
+      // Sheet kế hoạch thiếu dữ liệu → báo không khớp tại ô + cảnh báo chưa nhập
+      const missPlan = [];
+      const need = (v, k, side, what) => { if (str(v).trim()) return; missPlan.push(what); mark(k, side, `Không khớp: sheet kế hoạch chưa nhập ${what}`); };
+      if (hasN) { need(track.expectedType, 'loaiHinh', 'tkn', 'loại hình request'); need(track.vatNo, 'soHD', 'tkn', 'số HĐ'); need(track.vatDate, 'ngayHD', 'tkn', 'ngày HĐ'); }
+      need(track.ngayTKX, 'ngayTK', hasX ? 'tkx' : 'tkn', 'ngày TK');
+      if (missPlan.length) planMissing.push(`Chưa nhập dữ liệu trên sheet kế hoạch (dòng TKX ${track.stk || '?'}): ${missPlan.join(', ')}`);
       if (hasN) {
         if (track.expectedType) { if (eq(hn.loaiHinh, track.expectedType)) ok('loaiHinh'); else mark('loaiHinh', 'tkn', `Loại hình yêu cầu ${KH}: ${track.expectedType}`); }
         if (track.vatNo) { if (invKey(hn.soHD) === invKey(track.vatNo)) ok('soHD'); else mark('soHD', 'tkn', `Số HĐ ${KH}: ${track.vatNo}`); }
@@ -468,13 +489,16 @@
     // Giá trị bên TKX (lấy từ kế hoạch khi chưa mở TKX)
     const xStk = hasX ? str(hx.stk).trim() : track ? track.stk : '';
     const xLH = hasX ? hx.loaiHinh : track ? track.lhX : '';
-    const xNgayHD = hasX ? hx.ngayHD : track ? track.vatDate : '';
+    // số HĐ / ngày HĐ trên TKX phải được ghi vào ghi chú TKN (số/ngày HĐ của TKN theo sheet kế hoạch)
+    const xNgayHD = hasX ? hx.ngayHD : '';
+    const xSoHD = hasX ? str(hx.soHD).trim() : '';
 
     // 4. Ghi chú TKN chứa loại hình TKX, số TKX và ngày HĐ
     if (!oversea && hasN && (hasX || track)) {
       const note = norm(hn.ghiChu);
       const miss = [];
       if (xLH && !note.includes(norm(xLH))) miss.push('loại hình ' + xLH);
+      if (xSoHD && !note.includes(norm(xSoHD)) && !norm(note).replace(/\s/g, '').includes(invKey(xSoHD))) miss.push('số HĐ ' + xSoHD);
       if (xNgayHD) {
         const d = str(xNgayHD).trim();
         const variants = [d, d.replace(/\//g, '-'), d.replace(/\//g, '.')];
@@ -709,15 +733,15 @@
     const npl = [];
     for (const b of N.lines) {
       const code = b.code;
-      const item = { stt: b.stt, code, name: b.rawName, ref: null, checks: [] };
+      const item = { stt: b.stt, code, name: b.rawName, ref: null, checks: [], bad: {} };
       if (!code) { item.checks.push({ status: 'info', msg: 'Không có mã NPL (hàng không phải NPL)' }); npl.push(item); continue; }
       if (!ref || !ref.nplCount) { npl.push(item); continue; }
       const r = ref.npl[code.toUpperCase()];
       item.ref = r || null;
       if (!r) { item.checks.push({ status: 'error', msg: `Mã ${code} không có trong danh mục NPL` }); npl.push(item); continue; }
-      if (!norm(b.name).includes(norm(r.name))) item.checks.push({ status: 'warn', msg: `Tên hàng không chứa tên NPL chuẩn "${r.name}"` });
-      if (str(r.hs) !== str(b.hs)) item.checks.push({ status: 'error', msg: `HS theo NPL là ${r.hs}, TKN khai ${b.hs}` });
-      if (!eq(r.unit, b.dvt1)) item.checks.push({ status: 'error', msg: `ĐVT theo NPL là ${r.unit}, TKN khai ${b.dvt1}` });
+      if (!norm(b.name).includes(norm(r.name))) { item.checks.push({ status: 'warn', msg: `Tên hàng không chứa tên NPL chuẩn "${r.name}"` }); item.bad.name = { status: 'warn', v: r.name }; }
+      if (str(r.hs).replace(/\D/g, '') !== str(b.hs).replace(/\D/g, '')) { item.checks.push({ status: 'error', msg: `HS theo NPL là ${r.hs}, TKN khai ${b.hs}` }); item.bad.hs = { status: 'error', v: r.hs }; }
+      if (!eq(r.unit, b.dvt1)) { item.checks.push({ status: 'error', msg: `ĐVT theo NPL là ${r.unit}, TKN khai ${b.dvt1}` }); item.bad.dvt1 = { status: 'error', v: r.unit }; }
       npl.push(item);
     }
 
@@ -773,6 +797,48 @@
       if (inv.lines.length !== N.lines.length) general.push({ status: 'error', msg: `Invoice có ${inv.lines.length} dòng hàng, TKN có ${N.lines.length} dòng` });
     }
 
+    // ================= Domestics: hóa đơn GTGT (PDF) =================
+    for (const m of planMissing) general.push({ status: 'warn', msg: m });
+    const vat = !oversea ? docs.find((d) => d.kind === 'vat') : null;
+    if (vat) {
+      const g = (st, msg) => general.push({ status: st, msg: 'Hóa đơn GTGT: ' + msg });
+      const digitsOf = (s) => str(s).replace(/\D/g, '');
+      const alnumU = (s) => unsign(str(s)).toUpperCase().replace(/[^A-Z0-9]/g, '');
+      // người mua so với thông tin DN trong cài đặt
+      if (str(E.maNNK_TKN).trim() && vat.buyerTax) { if (digitsOf(vat.buyerTax) !== digitsOf(E.maNNK_TKN)) g('error', `MST người mua ${vat.buyerTax}, cài đặt ${E.maNNK_TKN}`); }
+      else if (!vat.buyerTax) g('warn', 'không đọc được MST người mua');
+      if (str(E.tenNNK_TKN).trim() && vat.buyerName && alnumU(vat.buyerName).replace(/CONGTY|TNHH|COLTD|CO|LTD/g, '') !== alnumU(E.tenNNK_TKN).replace(/CONGTY|TNHH|COLTD|CO|LTD/g, '')) g('error', `tên người mua "${vat.buyerName}", cài đặt "${E.tenNNK_TKN}"`);
+      if (str(E.diaChi_TKN).trim() && vat.buyerAddress && !looseAddr(vat.buyerAddress, E.diaChi_TKN)) g('warn', `địa chỉ người mua "${vat.buyerAddress}" khác cài đặt`);
+      // thuế GTGT luôn 0%
+      const rates = [vat.vatRate, ...(vat.lines || []).map((l) => l.vatRate)].filter((x) => x !== null && x !== undefined && str(x).trim() !== '');
+      const badRate = rates.find((x) => !/^(0|0\s*%|0%|KCT|KKKNT|KHONG CHIU THUE)$/i.test(unsign(str(x)).trim()) && Number(str(x).replace(/[^\d.]/g, '')) !== 0);
+      if (badRate !== undefined || (vat.vatAmount && vat.vatAmount > 0)) g('error', `có thuế GTGT (${badRate !== undefined ? 'thuế suất ' + badRate : ''}${vat.vatAmount ? ' tiền thuế ' + fmtNum(vat.vatAmount) : ''}); hóa đơn phải là VAT 0%`);
+      // số / ngày HĐ, người bán so với TKN
+      if (hasN) {
+        if (vat.no && str(hn.soHD).trim() && invKey(vat.no) !== invKey(hn.soHD) && !invKey(hn.soHD).endsWith(invKey(vat.no))) mark('soHD', 'tkn', `Hóa đơn GTGT: ${vat.no}`);
+        if (vat.date && str(hn.ngayHD).trim() && str(hn.ngayHD).trim() !== vat.date) mark('ngayHD', 'tkn', `Hóa đơn GTGT: ${vat.date}`);
+        if (vat.sellerName && str(hn.tenNNK).trim() && !nameIn(vat.sellerName.replace(/CÔNG TY|TNHH|CO\.?,?\s*LTD\.?/gi, ''), hn.tenNNK)) mark('tenNNK', 'tkn', `Người bán trên hóa đơn GTGT: ${vat.sellerName}`, 'warn');
+        if (vat.total !== null && vat.total !== undefined && hn.tongTriGia !== null && Math.abs(vat.total - hn.tongTriGia) > 0.011) mark('tongTriGia', 'tkn', `Hóa đơn GTGT (chưa thuế): ${fmtNum(vat.total)}`);
+      }
+      // dòng hàng: tên, số lượng, ĐVT, đơn giá, trị giá
+      const vl = vat.lines || [];
+      if (hasN && vl.length) {
+        if (vl.length !== N.lines.length) g('error', `có ${vl.length} dòng hàng, TKN có ${N.lines.length} dòng`);
+        lines.forEach((l, i) => {
+          const b = N.lines[i], v = vl[i];
+          if (!b || !v) return;
+          l.vat = v;
+          const add = (st, msg) => { l.issues.push({ status: st, msg: 'HĐ GTGT: ' + msg }); if (st === 'error') l.ok = false; else l.warn = true; };
+          const close = (a, x, tol) => a !== null && a !== undefined && x !== null && x !== undefined && Math.abs(a - x) <= tol;
+          if (v.desc && !nameLoose(v.desc, b.name)) add('warn', `tên hàng "${v.desc}"`);
+          if (v.qty !== null && v.qty !== undefined && !close(b.qty1, v.qty, 1e-6)) add('error', `số lượng ${fmtNum(v.qty)}, TKN ${fmtNum(b.qty1)}`);
+          if (v.unit && b.dvt1 && unitKey(v.unit) !== unitKey(b.dvt1)) add('warn', `ĐVT ${v.unit}, TKN ${b.dvt1}`);
+          if (v.price !== null && v.price !== undefined && !close(b.price, v.price, Math.max(1e-6, v.price * 1e-4))) add('error', `đơn giá ${fmtNum(v.price)}, TKN ${fmtNum(b.price)}`);
+          if (v.amount !== null && v.amount !== undefined && !close(b.value, v.amount, 0.011)) add('error', `trị giá ${fmtNum(v.amount)}, TKN ${fmtNum(b.value)}`);
+        });
+      } else if (hasN && !vl.length) g('warn', 'không đọc được dòng hàng để đối chiếu');
+    }
+
     const header = cfg.header.filter((f) => !f.only || f.only === (oversea ? 'oversea' : 'domestic')).map((f) => rows[f.key]);
     const count = (s) => header.filter((r) => r.status === s).length
       + general.filter((g) => g.status === s).length
@@ -788,7 +854,7 @@
     };
   }
 
-  const api = { parseGviz, buildSheetRef, findMes, splitCode, missingWords, parseDeclaration, parseReference, compare, unsign, parseVNNumber, cleanName, nplCode, fmtNum, norm };
+  const api = { unitKey, nameLoose, parseGviz, buildSheetRef, findMes, splitCode, missingWords, parseDeclaration, parseReference, compare, unsign, parseVNNumber, cleanName, nplCode, fmtNum, norm };
   root.CheckTK = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

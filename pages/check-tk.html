@@ -14,7 +14,7 @@
     Admin sửa ở trang Admin > Cài đặt hệ thống. Mỗi user có thể ghi đè bằng cài đặt riêng: userSettings/<username> { checkTk: { company, sheets } }.
     guard.js kiểm tra đăng nhập (Admin xem được mọi ứng dụng) + thêm menu Home / Ứng dụng.
   -->
-  <link rel="stylesheet" href="check-tk/css/style.css?v=9">
+  <link rel="stylesheet" href="check-tk/css/style.css?v=10">
   <style>
     body { opacity: 0; transition: opacity .2s; } body.ready { opacity: 1; }
     .who { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); border-left: 1px solid var(--line); padding-left: 10px; }
@@ -66,7 +66,7 @@
     <div class="files">
       <span class="chip" id="slotTKX" title="Tờ khai xuất"><b class="tag x">TKX</b><span class="fname">chưa có</span></span>
       <span class="chip" id="slotTKN" title="Tờ khai nhập"><b class="tag n">TKN</b><span class="fname">chưa có</span></span>
-      <span class="chip only-ovs" id="slotDocs" title="Chứng từ đã mở (invoice, packing list, vận đơn, thông báo cước, debit)"><b class="tag r">CT</b><span class="fname">chưa có</span></span>
+      <span class="chip" id="slotDocs" hidden title="Chứng từ đã mở (Oversea: invoice, packing list, vận đơn, thông báo cước, debit · Domestics: hóa đơn GTGT)"><b class="tag r">CT</b><span class="fname">chưa có</span></span>
       <span class="chip" id="slotDN"><b class="tag d">DN</b><span class="fname">đang tải…</span></span>
       <span class="chip" id="slotSheet"><b class="tag g">Sheet</b><span class="fname">chưa đồng bộ</span></span>
     </div>
@@ -89,7 +89,7 @@
       <label class="drop" id="drop">
         <strong class="only-dom">Import - Domestics: kéo thả file tờ khai (TKX, TKN hoặc cả hai) vào bất kỳ đâu trên trang</strong>
         <strong class="only-ovs">Import - Oversea: kéo thả file tờ khai nhập (TKN) vào bất kỳ đâu trên trang</strong>
-        <span class="only-dom">hoặc bấm “Chọn tờ khai”. Mở 1 file là kiểm tra ngay; mở thêm file còn lại để đối chiếu hai bên và với sheet kế hoạch. Trang tự nhận file nào là xuất, file nào là nhập. File chỉ đọc trên máy này.</span>
+        <span class="only-dom">hoặc bấm “Chọn tờ khai”. Mở 1 file là kiểm tra ngay; mở thêm file còn lại để đối chiếu hai bên và với sheet kế hoạch. Kéo thêm hóa đơn GTGT (PDF) để đối chiếu người mua, dòng hàng và thuế VAT 0%. Trang tự nhận file nào là xuất, file nào là nhập. File chỉ đọc trên máy này.</span>
         <span class="only-ovs">hoặc bấm “Chọn tờ khai”. Kéo cả bộ chứng từ cùng lúc: TKN nháp, invoice và packing list (Excel), vận đơn, thông báo cước, debit (PDF; bản scan đọc bằng Gemini). Ứng dụng tự nhận loại chứng từ và so với TKN, sheet kế hoạch nhập, danh mục NVL, quy đổi code MES. File chỉ đọc trên máy này.</span>
         <span>Danh mục NVL, quy đổi Code MES → mã NVL (kèm loại hình) và sheet kế hoạch được đồng bộ từ Google Sheet (ô <b>Sheet</b>).</span>
         <span>Thông tin DN dùng để kiểm tra (MST, tên, địa chỉ, địa điểm lưu kho/dỡ hàng, đích bảo thuế…) và link Google Sheet sửa được ở nút <b>⚙ Cài đặt</b> (riêng cho tài khoản của bạn). Rê chuột vào ô <b>DN</b> để xem giá trị đang dùng.</span>
@@ -98,7 +98,7 @@
 
     <div id="error" class="alert" hidden></div>
 
-    <section id="docsBox" class="only-ovs" hidden>
+    <section id="docsBox" hidden>
       <h2>Chứng từ <small>tự nhận loại khi kéo thả · bấm × để bỏ</small></h2>
       <table class="docs"><tbody id="docsList"></tbody></table>
     </section>
@@ -143,11 +143,11 @@
   </dialog>
 
   <!-- SheetJS (thư viện đọc Excel) nạp trễ trong app.js khi cần, để trang mở nhanh -->
-  <script src="check-tk/js/config.js?v=9"></script>
-  <script src="check-tk/js/core.js?v=9"></script>
-  <script src="check-tk/js/docs.js?v=9"></script>
-  <script src="check-tk/js/gemini.js?v=9"></script>
-  <script src="check-tk/js/app.js?v=9"></script>
+  <script src="check-tk/js/config.js?v=10"></script>
+  <script src="check-tk/js/core.js?v=10"></script>
+  <script src="check-tk/js/docs.js?v=10"></script>
+  <script src="check-tk/js/gemini.js?v=10"></script>
+  <script src="check-tk/js/app.js?v=10"></script>
   <script type="module">
   // Thông tin DN và link Google Sheet:
   //  - chung của hệ thống: settings/check-tk { company, sheets } (Admin sửa ở trang Admin)

@@ -119,14 +119,15 @@
         if (text.replace(/\s/g, '').length >= 40) {
           const d = D.parsePdfText(text, f.name);
           // invoice / packing list PDF có chữ: cách đọc chữ chỉ lấy được ít thông tin, ưu tiên Gemini nếu có key
-          if (!cfgState.geminiKey || !['unknown', 'invoice', 'packing'].includes(d.kind)) return [d];
+          // tab Domestics: PDF là hóa đơn GTGT, có key thì luôn đọc bằng Gemini để lấy dòng hàng
+          if (!cfgState.geminiKey || (isOversea() && !['unknown', 'invoice', 'packing'].includes(d.kind))) return [d];
         }
       }
       // bản scan / ảnh: đọc bằng Gemini ở chế độ nền, hiện dòng "đang đọc" trước
       const mime = /\.pdf$/i.test(f.name) ? 'application/pdf' : 'image/' + f.name.split('.').pop().toLowerCase().replace('jpg', 'jpeg');
       const ph = { kind: 'scan', label: 'Bản scan', fileName: f.name, note: cfgState.geminiKey ? 'Đang đọc bằng Gemini…' : 'Chưa có key Gemini để đọc bản scan (Admin cài ở trang Admin).' };
       if (cfgState.geminiKey) {
-        window.CheckTKGemini.readDoc(buf, mime, cfgState.geminiKey)
+        window.CheckTKGemini.readDoc(buf, mime, cfgState.geminiKey, isOversea() ? '' : 'vat')
           .then((j) => D.fromAI(j, f.name))
           .catch((e) => ({ kind: 'scan', label: 'Bản scan', fileName: f.name, note: e.message || String(e) }))
           .then((d) => { if (state.docs.includes(ph)) { state.docs[state.docs.indexOf(ph)] = d; renderDocs(); run(); } });
@@ -146,7 +147,7 @@
     for (const f of files) {
       try {
         const buf = await readBuf(f);
-        if (isOversea() && (/\.pdf$/i.test(f.name) || IMG_RE.test(f.name))) { addDocs(await readDoc(f, buf)); continue; }
+        if (/\.pdf$/i.test(f.name) || IMG_RE.test(f.name)) { addDocs(await readDoc(f, buf)); continue; }
         let d;
         try { d = C.parseDeclaration(buf, f.name, CFG); }
         catch (e) {
@@ -176,10 +177,11 @@
   const fmtVal = (v) => (typeof v === 'number' ? C.fmtNum(v) : v === null || v === undefined || v === '' ? '—' : String(v));
   function renderDocs() {
     const box = $('docsBox'); if (!box) return;
-    const show = isOversea();
+    const show = isOversea() || state.docs.length > 0;
     box.hidden = !show;
-    if (!show) return;
     const slot = $('slotDocs');
+    slot.hidden = !show;
+    if (!show) return;
     slot.classList.toggle('filled', !!state.docs.length);
     slot.querySelector('.fname').textContent = state.docs.length ? `${state.docs.length} chứng từ` : 'chưa có';
     $('docsList').innerHTML = state.docs.length ? state.docs.map((d, i) => `<tr class="${d.kind === 'scan' || d.kind === 'unknown' ? 'warn' : ''}">
@@ -267,12 +269,12 @@
   // ---------- đối chiếu ----------
   function run() {
     const ready = state.TKX || state.TKN;
-    if ($('docsBox')) $('docsBox').hidden = !isOversea() || (!ready && !state.docs.length);
+    if ($('docsBox')) $('docsBox').hidden = !(isOversea() || state.docs.length) || (!ready && !state.docs.length);
     $('empty').hidden = !!ready;
     $('result').hidden = !ready;
     $('btnExport').disabled = !ready;
     if (!ready) { $('summary').innerHTML = ''; return; }
-    state.result = C.compare(state.TKX, state.TKN, CFG, activeRef(), { mode: state.mode, docs: isOversea() ? state.docs : [] });
+    state.result = C.compare(state.TKX, state.TKN, CFG, activeRef(), { mode: state.mode, docs: state.docs });
     render();
   }
 
@@ -344,12 +346,16 @@
               + (p && p.ref ? `<span class="r-ok" title="${esc(p.ref.name)} · HS ${esc(p.ref.hs)} · ${esc(p.ref.unit)}">NPL ✓</span>`
               : p && p.code && rf && rf.nplCount ? '<span class="r-bad">không có NPL</span>'
               : l.mes ? '' : '<span class="r-ok">·</span>');
-          } else if (c.ok) res = '<span class="r-ok">✓</span>';
+          } else if (l.npl && l.npl.bad && l.npl.bad[f.k]) {
+            const nb = l.npl.bad[f.k];
+            res = `<span class="${nb.status === 'error' ? 'r-bad' : 'r-soft'}" title="Theo danh mục NVL">NVL: ${esc(nb.v)}</span>`;
+          } else if (c.ok) res = '<span class="r-ok">✓</span>' + (l.npl && l.npl.ref && ['hs', 'name', 'dvt1'].includes(f.k) ? ' <span class="r-ok" title="Khớp danh mục NVL">NVL ✓</span>' : '');
           else if (c.soft) {
             const miss = c.tkx && c.tkn ? C.missingWords(c.tkx, c.tkn) : [];
             res = `<span class="r-soft">${miss.length ? 'TKN thiếu: ' + esc(miss.join(', ')) : 'khác'}</span>`;
           } else res = `<span class="r-bad">${c.diff !== undefined ? 'Δ ' + esc(C.fmtNum(c.diff)) : '≠'}</span>`;
-          const cls = [c.ok || f.info ? '' : c.soft ? 'soft' : 'bad', f.num ? 'num' : '', f.k === 'name' ? 'name' : '', f.k === 'code' ? 'code' : ''].join(' ');
+          const nb = l.npl && l.npl.bad && l.npl.bad[f.k];
+          const cls = [nb ? (nb.status === 'error' ? 'bad' : 'soft') : c.ok || f.info ? '' : c.soft ? 'soft' : 'bad', f.num ? 'num' : '', f.k === 'name' ? 'name' : '', f.k === 'code' ? 'code' : ''].join(' ');
           return `<td class="${cls}"><div class="sx">${ed('TKX', 'l', f.k, i, c.tkx)}</div><div class="sn">${ed('TKN', 'l', f.k, i, c.tkn)}</div><div class="sr">${res}</div></td>`;
         }).join('');
         const calc = Object.entries(l.calc).map(([sd, c]) => `${sd.toUpperCase()} L×G ${c.ok ? '✓' : '≠'}`).join(' · ');
@@ -389,7 +395,7 @@
     if (!el.classList || !el.classList.contains('ed')) return;
     if (commitEdit(el)) {
       const next = e.relatedTarget && e.relatedTarget.classList && e.relatedTarget.classList.contains('ed') ? keyOf(e.relatedTarget) : null;
-      state.result = C.compare(state.TKX, state.TKN, CFG, activeRef(), { mode: state.mode, docs: isOversea() ? state.docs : [] });
+      state.result = C.compare(state.TKX, state.TKN, CFG, activeRef(), { mode: state.mode, docs: state.docs });
       render();
       refocus(next);
     }

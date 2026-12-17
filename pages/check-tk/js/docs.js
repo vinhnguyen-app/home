@@ -152,7 +152,19 @@
     const T = up(t);
     const get = (re) => { const m = re.exec(t); return m ? m[1].trim() : ''; };
     let doc;
-    if (/CHARGES NOTIFICATION|DEBIT NOTE|WEIGHT CHARGE|FREIGHT CHARGE|THÔNG BÁO CƯỚC/.test(T)) {
+    if (/HÓA ĐƠN GIÁ TRỊ GIA TĂNG|HOÁ ĐƠN GIÁ TRỊ GIA TĂNG|VAT INVOICE|HÓA ĐƠN GTGT|HÓA ĐƠN ĐIỆN TỬ/.test(T)) {
+      // hóa đơn GTGT có chữ: chỉ đọc phần đầu (dòng hàng cần Gemini)
+      doc = { kind: 'vat', label: 'Hóa đơn GTGT', lines: [], note: 'Đọc chữ trong PDF: chỉ lấy phần đầu, chưa có dòng hàng (cần key Gemini)' };
+      doc.no = get(/Số\s*(?:\(No\.?\))?\s*[:]\s*(\d{1,8})/i);
+      const dm = /Ngày\s*(?:\(Date\))?\s*(\d{1,2})\s*tháng\s*(?:\(month\))?\s*(\d{1,2})\s*năm\s*(?:\(year\))?\s*(\d{4})/i.exec(t);
+      if (dm) doc.date = `${pad(dm[1])}/${pad(dm[2])}/${dm[3]}`;
+      const taxes = [...t.matchAll(/Mã\s*số\s*thuế[^:\n]*[:]\s*([\d -]{10,16})/gi)].map((m) => m[1].replace(/\D/g, ''));
+      doc.sellerTax = taxes[0] || ''; doc.buyerTax = taxes[1] || '';
+      doc.buyerName = get(/(?:Tên\s*đơn\s*vị|Đơn\s*vị\s*mua\s*hàng|Tên\s*người\s*mua)[^:\n]*[:]\s*([^\n]+)/i);
+      doc.buyerAddress = (/Địa\s*chỉ[^:\n]*[:]\s*([^\n]+)[\s\S]*?Địa\s*chỉ[^:\n]*[:]\s*([^\n]+)/i.exec(t) || [])[2] || '';
+      const vr = /Thuế\s*suất\s*(?:GTGT)?[^:\n]*[:]\s*([^\n]{1,12})/i.exec(t); doc.vatRate = vr ? vr[1].trim() : '';
+      doc.vatAmount = toNum(get(/Tiền\s*thuế\s*GTGT[^:\n]*[:]\s*([\d.,]+)/i));
+    } else if (/CHARGES NOTIFICATION|DEBIT NOTE|WEIGHT CHARGE|FREIGHT CHARGE|THÔNG BÁO CƯỚC/.test(T)) {
       doc = { kind: 'freight', label: /CHARGES NOTIFICATION|THÔNG BÁO CƯỚC/.test(T) ? 'Thông báo cước' : /DEBIT NOTE/.test(T) ? 'Debit note' : 'Thông báo cước' };
       doc.bill = digits(get(/(?:AWB|Waybill|B\/L|Bill)\s*(?:No\.?)?\s*[:#]?\s*([\d -]{8,16})/i));
       doc.pieces = toNum(get(/(?:No\.?\s*of\s*pieces|Pieces|Packages?)\s*[:]?\s*([\d.,]+)/i));
@@ -199,13 +211,15 @@
     packing: [['Số', 'no'], ['Ngày', 'date'], ['Số kiện', 'cartons', 1], ['Net (kg)', 'net', 1], ['Gross (kg)', 'gross', 1]],
     freight: [['Số vận đơn', 'bill'], ['Số kiện', 'pieces', 1], ['Gross (kg)', 'gross', 1], ['Cước chưa VAT', 'freight', 1], ['Mã tiền', 'currency']],
     an: [['Số vận đơn', 'bill'], ['Số kiện', 'pieces', 1], ['Gross (kg)', 'gross', 1], ['Ngày đến', 'eta'], ['Mã kho', 'whCode'], ['Tên kho', 'whName'], ['Cảng xếp hàng', 'pol'], ['Phương tiện', 'vessel']],
+    vat: [['Số', 'no'], ['Ngày', 'date'], ['MST người mua', 'buyerTax'], ['Tên người mua', 'buyerName'], ['Người bán', 'sellerName'],
+      ['Thuế suất', 'vatRate'], ['Tiền thuế', 'vatAmount', 1], ['Cộng tiền hàng', 'total', 1], ['Mã tiền', 'currency']],
     bill: [['Số vận đơn', 'bill'], ['Số kiện', 'pieces', 1], ['Gross (kg)', 'gross', 1], ['Cảng xếp hàng', 'pol'], ['Phương tiện', 'vessel']],
   };
 
   /** Chuẩn hóa kết quả Gemini (JSON) thành chứng từ. */
   function fromAI(j, fileName) {
-    const kind = ['invoice', 'packing', 'freight', 'an', 'bill'].includes(j.kind) ? j.kind : 'unknown';
-    const L = { invoice: 'Commercial invoice', packing: 'Packing list', freight: 'Thông báo cước / Debit', an: 'Arrival notice', bill: 'Vận đơn', unknown: 'Không nhận ra' };
+    const kind = ['invoice', 'packing', 'freight', 'an', 'bill', 'vat'].includes(j.kind) ? j.kind : 'unknown';
+    const L = { vat: 'Hóa đơn GTGT', invoice: 'Commercial invoice', packing: 'Packing list', freight: 'Thông báo cước / Debit', an: 'Arrival notice', bill: 'Vận đơn', unknown: 'Không nhận ra' };
     const n = (v) => (v === undefined || v === null || v === '' ? null : toNum(v));
     const doc = {
       kind, label: L[kind] + ' (Gemini)', fileName, ai: true,
@@ -221,6 +235,15 @@
         qty: n(l.qty), price: n(l.price), amount: n(l.amount),
       })).filter((l) => l.qty !== null || l.amount !== null),
     };
+    if (kind === 'vat') Object.assign(doc, {
+      sellerName: str(j.sellerName || '').trim(), sellerTax: str(j.sellerTaxCode || '').replace(/\D/g, ''),
+      buyerName: str(j.buyerName || '').trim(), buyerTax: str(j.buyerTaxCode || '').replace(/\D/g, ''), buyerAddress: str(j.buyerAddress || '').trim(),
+      vatRate: str(j.vatRate === undefined || j.vatRate === null ? '' : j.vatRate).trim(), vatAmount: n(j.vatAmount),
+      total: n(j.totalBeforeVat) ?? n(j.total),
+      lines: (Array.isArray(j.lines) ? j.lines : []).map((l, i) => ({ stt: i + 1, desc: str(l.desc).trim(), unit: str(l.unit || '').trim(),
+        qty: n(l.qty), price: n(l.price), amount: n(l.amount), vatRate: str(l.vatRate === undefined || l.vatRate === null ? '' : l.vatRate).trim() }))
+        .filter((l) => l.qty !== null || l.amount !== null),
+    });
     if (kind === 'unknown') doc.note = 'Gemini không nhận ra loại chứng từ';
     if (/^\d[\d ]{8,}$/.test(doc.bill)) doc.bill = digits(doc.bill);
     return doc;
