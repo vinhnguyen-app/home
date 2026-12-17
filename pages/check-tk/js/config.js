@@ -110,6 +110,25 @@
       { label: 'Gửi Hoài', text: 'Dear Hoài,\nTK nháp OK' },
     ],
 
+    // ---- Google Sheet (đồng bộ danh mục) ----
+    // Link 3 sheet lưu trên Firestore settings/check-tk { sheets: { plan, mes, npl } } (Admin sửa ở trang Admin),
+    // không ghi trong mã nguồn. Sheet phải chia sẻ "Bất kỳ ai có đường liên kết đều xem được".
+    // Cột tìm theo tên tiêu đề; cột kiểu ngày/số Google không trả tiêu đề nên có thêm cột dự phòng (col).
+    sheets: {
+      plan: { label: 'Kế hoạch', cols: {
+        mst: { name: 'MST', col: 'B' }, tenNXK: { name: 'Tên NXK', col: 'C' }, stk: { name: 'CD export No.', col: 'D' },
+        lhX: { name: 'LH', col: 'E' }, ngayTKX: { name: 'CD date', col: 'F' }, vatNo: { name: 'VAT No.', col: 'G' },
+        vatDate: { name: 'VAT date', col: 'H' }, reqType: { name: 'Request CD type', col: 'J' }, note: { name: 'Note', col: 'K' },
+        impNo: { name: 'Imp CD No.', col: 'N' },
+      } },
+      mes: { label: 'Quy đổi Code MES', cols: {
+        mes: { name: 'CODEMES', col: 'B' }, npl: { name: 'MãNPL', col: 'C' }, type: { name: 'Loại hình', col: 'D' }, name: { name: 'Tên tiếng việt', col: 'E' },
+      } },
+      npl: { label: 'Danh mục NVL', cols: {
+        code: { name: 'Mã', col: 'B' }, name: { name: 'Tên', col: 'C' }, unit: { name: 'Đơn vị tính', col: 'D' }, hs: { name: 'Mã HS', col: 'E' },
+      } },
+    },
+
     // ---- File tham chiếu (tùy chọn): chính file "Vina - Check TK XNK.xlsb" ----
     reference: {
       npl: { sheet: 'NPL', headerRow: 2, code: 'B', name: 'C', unit: 'D', hs: 'E' },

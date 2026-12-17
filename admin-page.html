@@ -792,6 +792,11 @@
                                 <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Giá trị mặc định để kiểm tra tờ khai trong ứng dụng Check TK. Để trống một trường thì ứng dụng bỏ qua, không kiểm tra trường đó.</p>
                             </div>
                             <div id="checktk-company-fields" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+                            <div class="pt-2">
+                                <h4 class="text-sm font-bold text-slate-900 dark:text-white">Google Sheet đồng bộ danh mục</h4>
+                                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Dán link từng sheet (có <code>#gid=</code>). Sheet phải chia sẻ "Bất kỳ ai có đường liên kết đều xem được" để ứng dụng đọc được. Link lưu trên Firestore, không ghi trong mã nguồn.</p>
+                            </div>
+                            <div id="checktk-sheet-fields" class="grid grid-cols-1 gap-4"></div>
                             <p id="checktk-company-note" class="text-xs text-slate-500 dark:text-slate-400"></p>
                         </div>
                         <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700 flex justify-end rounded-b-2xl">
@@ -1594,6 +1599,21 @@
             { key: 'maDDDoHang', label: 'Mã địa điểm dỡ hàng' },
             { key: 'tenDDDoHang', label: 'Tên địa điểm dỡ hàng' }
         ];
+        const CHECKTK_SHEETS = [
+            { key: 'plan', label: 'Sheet kế hoạch (số TK xuất, NXK, số/ngày hóa đơn, loại hình request)' },
+            { key: 'mes', label: 'Sheet quy đổi Code MES → mã NVL (kèm loại hình)' },
+            { key: 'npl', label: 'Sheet Danhmuc-NVL (mã NVL đã đăng ký hải quan)' }
+        ];
+        function renderCheckTkSheets(sheets) {
+            const host = document.getElementById('checktk-sheet-fields');
+            if (!host) return;
+            host.innerHTML = CHECKTK_SHEETS.map(f => `
+                <div>
+                    <label class="block text-xs font-medium text-slate-500 mb-1.5" for="checktk-sheet-${f.key}">${f.label}</label>
+                    <input id="checktk-sheet-${f.key}" type="url" spellcheck="false" placeholder="https://docs.google.com/spreadsheets/d/.../edit#gid=..." class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-300 dark:border-slate-600 text-sm outline-none font-mono">
+                </div>`).join('');
+            CHECKTK_SHEETS.forEach(f => { document.getElementById('checktk-sheet-' + f.key).value = (sheets && sheets[f.key]) || ''; });
+        }
         function renderCheckTkFields(company) {
             const host = document.getElementById('checktk-company-fields');
             if (!host) return;
@@ -1614,11 +1634,13 @@
         }
         async function loadCheckTkCompany() {
             renderCheckTkFields(null);
+            renderCheckTkSheets(null);
             try {
                 const { db, doc, getDoc } = await fsReady;
                 const snap = await getDoc(doc(db, 'settings', 'check-tk'));
                 const data = snap.exists() ? snap.data() : {};
                 renderCheckTkFields(data.company);
+                renderCheckTkSheets(data.sheets);
                 checkTkNote(data);
             } catch (err) {
                 console.warn('Không đọc được settings/check-tk:', err);
@@ -1629,10 +1651,12 @@
         async function saveCheckTkCompany() {
             const company = {};
             CHECKTK_FIELDS.forEach(f => { company[f.key] = document.getElementById('checktk-' + f.key).value.trim(); });
+            const sheets = {};
+            CHECKTK_SHEETS.forEach(f => { sheets[f.key] = document.getElementById('checktk-sheet-' + f.key).value.trim(); });
             try {
                 const { db, doc, setDoc, serverTimestamp } = await fsReady;
                 const by = currentAdmin ? currentAdmin.username : null;
-                await setDoc(doc(db, 'settings', 'check-tk'), { company, updatedAt: serverTimestamp(), updatedBy: by }, { merge: true });
+                await setDoc(doc(db, 'settings', 'check-tk'), { company, sheets, updatedAt: serverTimestamp(), updatedBy: by }, { merge: true });
                 checkTkNote({ company, updatedBy: by, updatedAt: { toDate: () => new Date() } });
                 await addAuditLog('Cập nhật thông tin DN (Check TK)', 'Thành công');
                 showToast('Đã lưu thông tin DN!', 'success');

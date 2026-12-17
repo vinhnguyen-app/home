@@ -249,6 +249,115 @@
     return ref;
   }
 
+  // ================= Google Sheet (gviz JSON) =================
+  /** Đọc kết quả gviz (tqx=out:json, headers=0) thành mảng dòng, mỗi dòng là mảng chuỗi. Ngày → dd/mm/yyyy. */
+  function parseGviz(text) {
+    const j = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+    if (j.status === 'error') throw new Error((j.errors || []).map((e) => e.detailed_message || e.message).join('; ') || 'Google Sheet báo lỗi');
+    const pad = (n) => String(n).padStart(2, '0');
+    return (j.table.rows || []).map((row) => (row.c || []).map((c) => {
+      if (!c || c.v === null || c.v === undefined) return '';
+      const v = c.v;
+      if (typeof v === 'string') {
+        const m = /^Date\((\d+),(\d+),(\d+)/.exec(v);
+        return m ? `${pad(m[3])}/${pad(+m[2] + 1)}/${m[1]}` : v.trim();
+      }
+      if (typeof v === 'number') return Number.isInteger(v) ? String(v) : String(v);
+      return String(v);
+    }));
+  }
+  const headKey = (s) => unsign(s).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  /** Tìm dòng tiêu đề và vị trí cột theo tên (cột kiểu ngày/số Google trả tiêu đề rỗng → dùng cột dự phòng). */
+  function locateCols(rows, spec) {
+    const need = Object.entries(spec.cols);
+    let best = -1, bestHit = 0;
+    for (let r = 0; r < Math.min(rows.length, 15); r++) {
+      const keys = rows[r].map(headKey);
+      const hit = need.filter(([, c]) => keys.includes(headKey(c.name))).length;
+      if (hit > bestHit) { best = r; bestHit = hit; }
+    }
+    if (best < 0) throw new Error(`Không tìm thấy dòng tiêu đề (${need.map(([, c]) => c.name).join(', ')})`);
+    const keys = rows[best].map(headKey), idx = {};
+    for (const [k, c] of need) {
+      const i = keys.indexOf(headKey(c.name));
+      idx[k] = i >= 0 ? i : c.col ? XLSX.utils.decode_col(c.col) : -1;
+    }
+    return { headerRow: best, idx };
+  }
+  const invKey = (s) => str(s).replace(/\s+/g, '').replace(/^0+/, '').toUpperCase();
+  /** Dựng dữ liệu tham chiếu từ 3 sheet: { plan, mes, npl } (mảng dòng từ parseGviz). */
+  function buildSheetRef(data, cfg) {
+    cfg = cfg || root.CHECKTK_CONFIG;
+    const S = cfg.sheets;
+    const ref = { source: 'sheet', npl: {}, nplCount: 0, tracking: {}, trackingCount: 0, byInvoice: {}, mes: {}, mesCount: 0 };
+    const val = (row, i) => (i >= 0 && row[i] !== undefined ? str(row[i]).trim() : '');
+    if (data.npl) {
+      const { headerRow, idx } = locateCols(data.npl, S.npl);
+      for (const row of data.npl.slice(headerRow + 1)) {
+        const code = val(row, idx.code);
+        if (!code) continue;
+        ref.npl[code.toUpperCase()] = { code, name: val(row, idx.name), unit: val(row, idx.unit), hs: val(row, idx.hs) };
+        ref.nplCount++;
+      }
+    }
+    if (data.mes) {
+      const { headerRow, idx } = locateCols(data.mes, S.mes);
+      for (const row of data.mes.slice(headerRow + 1)) {
+        const mes = val(row, idx.mes);
+        if (!mes) continue;
+        ref.mes[mes.toUpperCase()] = { mes, npl: val(row, idx.npl), type: val(row, idx.type), name: val(row, idx.name) };
+        ref.mesCount++;
+      }
+    }
+    if (data.plan) {
+      const { headerRow, idx } = locateCols(data.plan, S.plan);
+      for (const row of data.plan.slice(headerRow + 1)) {
+        const stk = val(row, idx.stk).replace(/\s+/g, '');
+        const t = {
+          stk, mst: val(row, idx.mst), tenNXK: val(row, idx.tenNXK), lhX: val(row, idx.lhX), ngayTKX: val(row, idx.ngayTKX),
+          vatNo: val(row, idx.vatNo), vatDate: val(row, idx.vatDate), expectedType: val(row, idx.reqType),
+          impNo: val(row, idx.impNo), note: val(row, idx.note),
+        };
+        if (!stk && !t.vatNo) continue;
+        if (/^\d{11,12}$/.test(stk)) { ref.tracking[stk] = t; ref.trackingCount++; }
+        if (t.vatNo) (ref.byInvoice[invKey(t.vatNo)] = ref.byInvoice[invKey(t.vatNo)] || []).push(t);
+      }
+    }
+    return ref;
+  }
+
+  /** Tìm dòng kế hoạch: theo số TKX, nếu chỉ có TKN thì theo số + ngày hóa đơn. */
+  function findTrack(ref, hx, hn, hasX, hasN) {
+    if (!ref || !ref.tracking) return null;
+    if (hasX) { const t = ref.tracking[str(hx.stk).trim()]; if (t) return t; }
+    if (hasN && ref.byInvoice) {
+      const list = ref.byInvoice[invKey(hn.soHD)] || [];
+      if (list.length === 1) return list[0];
+      const d = str(hn.ngayHD).trim();
+      return list.find((t) => t.vatDate === d) || list[0] || null;
+    }
+    return null;
+  }
+
+  /** Tìm code MES trong tên hàng (so với danh mục quy đổi). */
+  function findMes(ref, ...texts) {
+    if (!ref || !ref.mesCount) return null;
+    for (const t of texts) {
+      for (const tok of unsign(str(t)).toUpperCase().split(/[^A-Z0-9-]+/)) {
+        const k = tok.replace(/^-+|-+$/g, '');
+        if (k.length >= 5 && ref.mes[k]) return ref.mes[k];
+      }
+    }
+    return null;
+  }
+
+  /** Tờ khai rỗng thay cho bên chưa mở (chế độ 1 file). */
+  function emptyDecl(type, cfg) {
+    const header = {};
+    for (const f of cfg.header) header[f.key] = null;
+    return { type, fileName: '', header, declared: null, lines: [], missing: true };
+  }
+
   // ================= Quy tắc đối chiếu =================
   const eq = (a, b) => norm(a) === norm(b);
   const numEq = (a, b) => a !== null && b !== null && Math.abs(a - b) < 1e-6;
@@ -261,6 +370,10 @@
   function compare(X, N, cfg, ref) {
     cfg = cfg || root.CHECKTK_CONFIG;
     const E = cfg.expected;
+    const hasX = !!(X && !X.missing), hasN = !!(N && !N.missing);
+    if (!hasX) X = emptyDecl('TKX', cfg);
+    if (!hasN) N = emptyDecl('TKN', cfg);
+    const both = hasX && hasN;
     const hx = X.header, hn = N.header;
     const rows = {};
     for (const f of cfg.header) rows[f.key] = { key: f.key, label: f.label, tkx: hx[f.key], tkn: hn[f.key], status: 'info', msgs: [] };
@@ -272,7 +385,8 @@
       if (numeric ? numEq(a, b) : eq(a, b)) ok(k); else err(k, 'TKX và TKN khác nhau');
     };
 
-    // 1. So TKX = TKN (công thức dòng 6)
+    // 1. So TKX = TKN (công thức dòng 6) — chỉ khi có đủ 2 tờ khai
+    if (both) {
     ['ptvc', 'dvtKien', 'dvtTL', 'tenDDNhan', 'ddXep', 'tenDDXep', 'plHD', 'pttt', 'term', 'plGia'].forEach((k) => same(k));
     ['kien', 'trongLuong', 'tongTriGia'].forEach((k) => same(k, true));
     rows.ngayHD && (eq(hx.ngayHD, hn.ngayHD) ? ok('ngayHD') : warn('ngayHD', 'Ngày HĐ hai bên khác nhau'));
@@ -280,40 +394,64 @@
     // 2. Tên NXK / NNK: so chéo, không dấu
     if (normUnsign(hn.tenNXK) === normUnsign(hx.tenNNK)) ok('tenNXK'); else err('tenNXK', 'Tên NNK trên TKN khác tên NNK trên TKX (đã bỏ dấu)');
     if (normUnsign(hn.tenNNK) === normUnsign(hx.tenNXK)) ok('tenNNK'); else err('tenNNK', 'Tên NXK trên TKN khác tên NXK trên TKX (đã bỏ dấu)');
-
-    // 3. Loại hình TKN theo sổ theo dõi NK TaiCho
-    const track = ref && ref.tracking ? ref.tracking[str(hx.stk).trim()] : null;
-    if (track && track.expectedType) {
-      if (eq(hn.loaiHinh, track.expectedType)) ok('loaiHinh');
-      else err('loaiHinh', `Loại hình TKN phải là ${track.expectedType} (theo NK TaiCho)`);
-    } else if (ref && ref.trackingCount) {
-      warn('loaiHinh', 'Không tìm thấy số TKX trong NK TaiCho để biết loại hình TKN yêu cầu');
     }
 
+    // 3. Kế hoạch (Google Sheet) / NK TaiCho: loại hình TKN yêu cầu, số và ngày hóa đơn
+    const track = findTrack(ref, hx, hn, hasX, hasN);
+    const srcName = ref && ref.source === 'sheet' ? 'Sheet kế hoạch' : 'NK TaiCho';
+    if (hasN && track && track.expectedType) {
+      if (eq(hn.loaiHinh, track.expectedType)) ok('loaiHinh');
+      else err('loaiHinh', `Loại hình TKN phải là ${track.expectedType} (theo ${srcName})`);
+    } else if (ref && ref.trackingCount && !track) {
+      warn('loaiHinh', hasX ? `Không tìm thấy số TKX ${str(hx.stk)} trong ${srcName}` : `Không tìm thấy hóa đơn ${str(hn.soHD)} trong ${srcName}`);
+    }
+    if (track) {
+      // Số / ngày hóa đơn trong kế hoạch là hóa đơn của TKN
+      if (hasN && track.vatNo && invKey(hn.soHD) !== invKey(track.vatNo)) err('soHD', `TKN: số HĐ theo kế hoạch là ${track.vatNo}`);
+      if (hasN && track.vatDate && str(hn.ngayHD).trim() && str(hn.ngayHD).trim() !== track.vatDate) err('ngayHD', `TKN: ngày HĐ theo kế hoạch là ${track.vatDate}`);
+      if (hasX && track.mst && str(hx.maNXK).trim() && str(hx.maNXK).trim() !== track.mst) err('maNXK', `Mã NXK trên TKX khác MST trong kế hoạch (${track.mst})`);
+      if (hasN && track.impNo && str(hn.stk).trim() && invKey(hn.stk) !== invKey(track.impNo)) warn('stk', `Kế hoạch ghi số TKN là ${track.impNo}`);
+      if (hasN && track.vatNo) ok('soHD');
+      if (hasN && track.vatDate) ok('ngayHD');
+    }
+
+    // Giá trị bên TKX (lấy từ kế hoạch khi chưa mở TKX)
+    const xStk = hasX ? str(hx.stk).trim() : track ? track.stk : '';
+    const xLH = hasX ? hx.loaiHinh : track ? track.lhX : '';
+    const xNgayHD = hasX ? hx.ngayHD : track ? track.vatDate : '';
+
     // 4. Ghi chú TKN chứa loại hình TKX, số TKX và ngày HĐ
-    {
+    if (hasN && (hasX || track)) {
       const note = norm(hn.ghiChu);
       const miss = [];
-      if (hx.loaiHinh && !note.includes(norm(hx.loaiHinh))) miss.push('loại hình ' + hx.loaiHinh);
-      if (hx.ngayHD) {
-        const d = str(hx.ngayHD).trim();
+      if (xLH && !note.includes(norm(xLH))) miss.push('loại hình ' + xLH);
+      if (xNgayHD) {
+        const d = str(xNgayHD).trim();
         const variants = [d, d.replace(/\//g, '-'), d.replace(/\//g, '.')];
         if (!variants.some((v) => note.includes(norm(v)))) miss.push('ngày HĐ ' + d);
       }
       if (miss.length) err('ghiChu', 'Ghi chú TKN thiếu ' + miss.join(', '));
-      if (hx.stk && !note.includes(norm(hx.stk))) warn('ghiChu', 'Ghi chú TKN không có số TKX ' + hx.stk);
+      if (xStk && !note.includes(norm(xStk))) warn('ghiChu', 'Ghi chú TKN không có số TKX ' + xStk);
       if (!miss.length) ok('ghiChu');
     }
 
     // 5. QLNB
-    {
-      const expN = E.qlnbTKN_prefix + left(str(hx.stk).trim(), 11);
+    if (hasN && xStk) {
+      const expN = E.qlnbTKN_prefix + left(xStk, 11);
       if (eq(hn.qlnb, expN)) ok('qlnb'); else err('qlnb', `QLNB TKN phải là ${expN}`);
+    }
+    if (hasX) {
       if (hx.ptvc === E.ptvc && !eq(hx.qlnb, E.qlnbTKX_PTVC9)) err('qlnb', `QLNB TKX phải là ${E.qlnbTKX_PTVC9} khi PTVC = ${E.ptvc}`);
+      else if (!hasN) ok('qlnb');
     }
 
     // 6. Đích bảo thuế (để trống trong thông tin DN = chỉ so TKX với TKN)
-    if (!str(E.dichBT).trim()) {
+    if (!both) {
+      const [sd, h] = hasX ? ['TKX', hx] : ['TKN', hn];
+      if (hasN && str(hn.dichBT).trim() === '') warn('dichBT', 'TKN chưa có đích bảo thuế (bản nháp)');
+      else if (str(E.dichBT).trim() && !eq(h.dichBT, E.dichBT)) err('dichBT', `Đích bảo thuế ${sd} phải là ${E.dichBT}`);
+      else ok('dichBT');
+    } else if (!str(E.dichBT).trim()) {
       if (str(hn.dichBT).trim() === '') warn('dichBT', 'TKN chưa có đích bảo thuế (bản nháp)');
       else if (eq(hn.dichBT, hx.dichBT)) ok('dichBT'); else err('dichBT', 'TKX và TKN khác nhau');
     } else if (str(hn.dichBT).trim() === '') {
@@ -328,19 +466,21 @@
       const v = side === 'tkx' ? hx[k] : hn[k];
       if (!eq(v, val)) err(k, `${side.toUpperCase()} phải là "${val}"`);
     };
-    ['tkx', 'tkn'].forEach((s) => {
+    [hasX && 'tkx', hasN && 'tkn'].filter(Boolean).forEach((s) => {
       fixed('ptvc', E.ptvc, s); fixed('plHD', E.plHD, s); fixed('plGia', E.plGia, s);
       fixed('ddNhan', E.ddNhan, s); fixed('ddXep', E.ddXep, s); fixed('maNuoc', E.maNuoc, s);
     });
-    if (!E.vanDonTKX.includes(str(hx.vanDon))) err('vanDon', `Vận đơn TKX phải bắt đầu bằng ${E.vanDonTKX.join(' hoặc ')}`);
-    if (!E.vanDonTKN.includes(str(hn.vanDon))) err('vanDon', `Vận đơn TKN phải bắt đầu bằng ${E.vanDonTKN.join(' hoặc ')}`);
+    if (hasX && !E.vanDonTKX.includes(str(hx.vanDon))) err('vanDon', `Vận đơn TKX phải bắt đầu bằng ${E.vanDonTKX.join(' hoặc ')}`);
+    if (hasN && !E.vanDonTKN.includes(str(hn.vanDon))) err('vanDon', `Vận đơn TKN phải bắt đầu bằng ${E.vanDonTKN.join(' hoặc ')}`);
     ok('vanDon');
+    if (hasN) {
     fixed('maNXK', E.maNNK_TKN, 'tkn');
     if (str(E.tenNNK_TKN).trim() && !eq(hn.tenNXK, E.tenNNK_TKN)) err('tenNXK', `Tên NNK trên TKN phải là "${E.tenNNK_TKN}"`);
     fixed('tenDDNhan', E.tenDDNhan_TKN, 'tkn');
     fixed('ddLK', E.ddLK_TKN, 'tkn'); fixed('tenDDLK', E.tenDDLK_TKN, 'tkn');
     if (str(E.diaChi_TKN).trim() && alnum(hn.diaChi) !== alnum(E.diaChi_TKN)) err('diaChi', 'Địa chỉ trên TKN không đúng mẫu');
-    if (![E.diaChi_TKN, ...E.diaChiTKX].some((a) => a && alnum(a) === alnum(hx.diaChi))) warn('diaChi', 'Địa chỉ trên TKX không khớp danh sách địa chỉ Seojin (so bỏ dấu câu)');
+    }
+    if (hasX && ![E.diaChi_TKN, ...E.diaChiTKX].some((a) => a && alnum(a) === alnum(hx.diaChi))) warn('diaChi', 'Địa chỉ trên TKX không khớp danh sách địa chỉ Seojin (so bỏ dấu câu)');
     ['ddNhan', 'ddXep', 'maNuoc', 'maNXK', 'diaChi', 'ptvc', 'plHD', 'plGia'].forEach(ok);
     if (str(E.ddLK_TKN).trim()) ok('ddLK');
     if (str(E.tenDDLK_TKN).trim()) ok('tenDDLK');
@@ -349,8 +489,8 @@
     const general = [];
     if (X.declared !== null && X.declared !== X.lines.length) general.push({ status: 'warn', msg: `TKX khai ${X.declared} dòng hàng nhưng file có ${X.lines.length} dòng chi tiết` });
     if (N.declared !== null && N.declared !== N.lines.length) general.push({ status: 'warn', msg: `TKN khai ${N.declared} dòng hàng nhưng file có ${N.lines.length} dòng chi tiết (bản nháp thường gặp, kiểm tra lại)` });
-    if (X.lines.length !== N.lines.length) general.push({ status: 'error', msg: `Số dòng hàng khác nhau: TKX ${X.lines.length}, TKN ${N.lines.length}` });
-    if (X.declared !== N.declared) general.push({ status: 'warn', msg: `Tổng số dòng hàng khai báo khác nhau: TKX ${X.declared}, TKN ${N.declared}` });
+    if (both && X.lines.length !== N.lines.length) general.push({ status: 'error', msg: `Số dòng hàng khác nhau: TKX ${X.lines.length}, TKN ${N.lines.length}` });
+    if (both && X.declared !== N.declared) general.push({ status: 'warn', msg: `Tổng số dòng hàng khai báo khác nhau: TKX ${X.declared}, TKN ${N.declared}` });
 
     const lineFields = [
       { k: 'code', label: 'Mã KB', info: true },
@@ -375,6 +515,7 @@
         const va = a ? a[f.k] : undefined, vb = b ? b[f.k] : undefined;
         let good;
         if (f.info) good = true;
+        else if (!both) good = true; // chỉ có 1 tờ khai: hiển thị giá trị, không so
         else if (!a || !b) good = false;
         else if (f.cmp) good = f.cmp(va, vb);
         else if (f.num) good = numEq(va, vb);
@@ -432,6 +573,22 @@
       if (p.checks.some((c) => c.status === 'error')) l.ok = false;
       if (p.checks.some((c) => c.status === 'warn')) l.warn = true;
     }
+    // ================= Code MES → mã NPL, loại hình (sheet quy đổi) =================
+    if (ref && ref.mesCount) {
+      const lhN = hasN ? str(hn.loaiHinh).trim().toUpperCase() : '';
+      lines.forEach((l, i) => {
+        const a = X.lines[i], b = N.lines[i];
+        const m = findMes(ref, b && b.rawName, a && a.rawName);
+        l.mes = m;
+        if (!m) return;
+        const add = (st, msg) => { l.issues.push({ status: st, msg }); if (st === 'error') l.ok = false; else if (st === 'warn') l.warn = true; };
+        if (b && m.npl && str(b.code).toUpperCase() !== m.npl.toUpperCase()) add('error', `Code MES ${m.mes} → mã NPL ${m.npl}, TKN khai ${b.code || '(trống)'}`);
+        if (!b && m.npl && hasX) add('info', `Code MES ${m.mes} → mã NPL ${m.npl}`);
+        const types = str(m.type).toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+        if (lhN && types.length && !types.includes(lhN)) add('error', `Code MES ${m.mes} chỉ dùng loại hình ${m.type}, TKN là ${lhN}`);
+      });
+    }
+
     const header = cfg.header.map((f) => rows[f.key]);
     const count = (s) => header.filter((r) => r.status === s).length
       + general.filter((g) => g.status === s).length
@@ -443,11 +600,11 @@
         warnings: count('warn') + lines.filter((l) => l.ok && l.warn).length,
         lineErrors: lines.filter((l) => !l.ok).length,
       },
-      track,
+      track, hasX, hasN, single: !both,
     };
   }
 
-  const api = { splitCode, missingWords, parseDeclaration, parseReference, compare, unsign, parseVNNumber, cleanName, nplCode, fmtNum, norm };
+  const api = { parseGviz, buildSheetRef, findMes, splitCode, missingWords, parseDeclaration, parseReference, compare, unsign, parseVNNumber, cleanName, nplCode, fmtNum, norm };
   root.CheckTK = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
