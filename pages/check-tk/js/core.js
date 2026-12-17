@@ -370,17 +370,30 @@
    * Kết quả: { header: [{key,label,tkx,tkn,status,msgs[]}], lines: [...], npl: [...], general: [...], summary }
    * status: 'ok' | 'error' | 'warn' | 'info'
    */
-  function compare(X, N, cfg, ref) {
+  /**
+   * opts.mode: 'domestic' (mặc định, TKX ↔ TKN đối ứng + sheet kế hoạch) | 'oversea' (chỉ TKN nhập từ nước ngoài:
+   * thông tin DN, danh mục NVL, quy đổi code MES).
+   */
+  function compare(X, N, cfg, ref, opts) {
     cfg = cfg || root.CHECKTK_CONFIG;
     const E = cfg.expected;
+    const oversea = !!(opts && opts.mode === 'oversea');
+    if (oversea) X = null;
     const hasX = !!(X && !X.missing), hasN = !!(N && !N.missing);
     if (!hasX) X = emptyDecl('TKX', cfg);
     if (!hasN) N = emptyDecl('TKN', cfg);
     const both = hasX && hasN;
     const hx = X.header, hn = N.header;
     const rows = {};
-    for (const f of cfg.header) rows[f.key] = { key: f.key, label: f.label, tkx: hx[f.key], tkn: hn[f.key], status: 'info', msgs: [] };
+    // msgs: thông báo chung của dòng; cell.tkx / cell.tkn: thông báo gắn ngay vào giá trị (ô tô đỏ/vàng)
+    for (const f of cfg.header) rows[f.key] = { key: f.key, label: f.label, tkx: hx[f.key], tkn: hn[f.key], status: 'info', msgs: [], cell: { tkx: [], tkn: [] } };
     const err = (k, m) => { rows[k].status = 'error'; rows[k].msgs.push(m); };
+    /** Đánh dấu một ô (side 'tkx' | 'tkn') kèm thông báo ngay tại giá trị. */
+    const mark = (k, side, m, level) => {
+      const r = rows[k];
+      if (level === 'warn') { if (r.status !== 'error') r.status = 'warn'; } else r.status = 'error';
+      r.cell[side].push({ level: level || 'error', msg: m });
+    };
     const warn = (k, m) => { if (rows[k].status !== 'error') rows[k].status = 'warn'; rows[k].msgs.push(m); };
     const ok = (k) => { if (rows[k].status === 'info') rows[k].status = 'ok'; };
     const same = (k, numeric) => {
@@ -389,7 +402,7 @@
     };
 
     // 1. So TKX = TKN (công thức dòng 6) — chỉ khi có đủ 2 tờ khai
-    if (both) {
+    if (both && !oversea) {
     ['ptvc', 'dvtKien', 'dvtTL', 'tenDDNhan', 'ddXep', 'tenDDXep', 'plHD', 'pttt', 'term', 'plGia'].forEach((k) => same(k));
     ['kien', 'trongLuong', 'tongTriGia'].forEach((k) => same(k, true));
     rows.ngayHD && (eq(hx.ngayHD, hn.ngayHD) ? ok('ngayHD') : warn('ngayHD', 'Ngày HĐ hai bên khác nhau'));
@@ -399,23 +412,28 @@
     if (normUnsign(hn.tenNNK) === normUnsign(hx.tenNXK)) ok('tenNNK'); else err('tenNNK', 'Tên NXK trên TKN khác tên NXK trên TKX (đã bỏ dấu)');
     }
 
-    // 3. Kế hoạch (Google Sheet) / NK TaiCho: loại hình TKN yêu cầu, số và ngày hóa đơn
-    const track = findTrack(ref, hx, hn, hasX, hasN);
-    const srcName = ref && ref.source === 'sheet' ? 'Sheet kế hoạch' : 'NK TaiCho';
-    if (hasN && track && track.expectedType) {
-      if (eq(hn.loaiHinh, track.expectedType)) ok('loaiHinh');
-      else err('loaiHinh', `Loại hình TKN phải là ${track.expectedType} (theo ${srcName})`);
-    } else if (ref && ref.trackingCount && !track) {
-      warn('loaiHinh', hasX ? `Không tìm thấy số TKX ${str(hx.stk)} trong ${srcName}` : `Không tìm thấy hóa đơn ${str(hn.soHD)} trong ${srcName}`);
+    // 3. Sheet kế hoạch: khác với tờ khai → đánh dấu đỏ ngay tại giá trị
+    const track = oversea ? null : findTrack(ref, hx, hn, hasX, hasN);
+    const KH = 'theo kế hoạch';
+    const nameIn = (short, full) => { const w = words(short); const have = new Set(words(full)); return !w.length || w.every((x) => have.has(x)); };
+    if (!oversea && ref && ref.trackingCount && !track && (hasX || hasN)) {
+      warn('stk', hasX ? `Không tìm thấy số TKX ${str(hx.stk)} trong sheet kế hoạch` : `Không tìm thấy hóa đơn ${str(hn.soHD)} trong sheet kế hoạch`);
     }
     if (track) {
-      // Số / ngày hóa đơn trong kế hoạch là hóa đơn của TKN
-      if (hasN && track.vatNo && invKey(hn.soHD) !== invKey(track.vatNo)) err('soHD', `TKN: số HĐ theo kế hoạch là ${track.vatNo}`);
-      if (hasN && track.vatDate && str(hn.ngayHD).trim() && str(hn.ngayHD).trim() !== track.vatDate) err('ngayHD', `TKN: ngày HĐ theo kế hoạch là ${track.vatDate}`);
-      if (hasX && track.mst && str(hx.maNXK).trim() && str(hx.maNXK).trim() !== track.mst) err('maNXK', `Mã NXK trên TKX khác MST trong kế hoạch (${track.mst})`);
-      if (hasN && track.impNo && str(hn.stk).trim() && invKey(hn.stk) !== invKey(track.impNo)) warn('stk', `Kế hoạch ghi số TKN là ${track.impNo}`);
-      if (hasN && track.vatNo) ok('soHD');
-      if (hasN && track.vatDate) ok('ngayHD');
+      if (hasN) {
+        if (track.expectedType) { if (eq(hn.loaiHinh, track.expectedType)) ok('loaiHinh'); else mark('loaiHinh', 'tkn', `Loại hình yêu cầu ${KH}: ${track.expectedType}`); }
+        if (track.vatNo) { if (invKey(hn.soHD) === invKey(track.vatNo)) ok('soHD'); else mark('soHD', 'tkn', `Số HĐ ${KH}: ${track.vatNo}`); }
+        if (track.vatDate) { if (str(hn.ngayHD).trim() === track.vatDate) ok('ngayHD'); else mark('ngayHD', 'tkn', `Ngày HĐ ${KH}: ${track.vatDate}`); }
+        if (track.impNo && str(hn.stk).trim() && invKey(hn.stk) !== invKey(track.impNo)) mark('stk', 'tkn', `Số TKN ${KH}: ${track.impNo}`);
+        if (track.tenNXK && !nameIn(track.tenNXK, hn.tenNNK)) mark('tenNNK', 'tkn', `Tên NXK ${KH}: ${track.tenNXK}`, 'warn');
+      }
+      if (hasX) {
+        if (track.stk && str(hx.stk).trim() !== track.stk) mark('stk', 'tkx', `Số TKX ${KH}: ${track.stk}`);
+        if (track.lhX && !eq(hx.loaiHinh, track.lhX)) mark('loaiHinh', 'tkx', `Loại hình TKX ${KH}: ${track.lhX}`);
+        if (track.mst && str(hx.maNXK).trim() !== track.mst) mark('maNXK', 'tkx', `MST NXK ${KH}: ${track.mst}`);
+        if (track.ngayTKX && left(str(hx.ngayTK).trim(), 10) !== track.ngayTKX) mark('ngayTK', 'tkx', `Ngày TKX ${KH}: ${track.ngayTKX}`);
+        if (track.tenNXK && !nameIn(track.tenNXK, hx.tenNXK)) mark('tenNXK', 'tkx', `Tên NXK ${KH}: ${track.tenNXK}`, 'warn');
+      }
     }
 
     // Giá trị bên TKX (lấy từ kế hoạch khi chưa mở TKX)
@@ -424,7 +442,7 @@
     const xNgayHD = hasX ? hx.ngayHD : track ? track.vatDate : '';
 
     // 4. Ghi chú TKN chứa loại hình TKX, số TKX và ngày HĐ
-    if (hasN && (hasX || track)) {
+    if (!oversea && hasN && (hasX || track)) {
       const note = norm(hn.ghiChu);
       const miss = [];
       if (xLH && !note.includes(norm(xLH))) miss.push('loại hình ' + xLH);
@@ -439,7 +457,7 @@
     }
 
     // 5. QLNB
-    if (hasN && xStk) {
+    if (!oversea && hasN && xStk) {
       const expN = E.qlnbTKN_prefix + left(xStk, 11);
       if (eq(hn.qlnb, expN)) ok('qlnb'); else err('qlnb', `QLNB TKN phải là ${expN}`);
     }
@@ -449,7 +467,7 @@
     }
 
     // 6. Đích bảo thuế (để trống trong thông tin DN = chỉ so TKX với TKN)
-    if (!both) {
+    if (oversea) { /* không áp dụng */ } else if (!both) {
       const [sd, h] = hasX ? ['TKX', hx] : ['TKN', hn];
       if (hasN && str(hn.dichBT).trim() === '') warn('dichBT', 'TKN chưa có đích bảo thuế (bản nháp)');
       else if (str(E.dichBT).trim() && !eq(h.dichBT, E.dichBT)) err('dichBT', `Đích bảo thuế ${sd} phải là ${E.dichBT}`);
@@ -467,24 +485,25 @@
     const fixed = (k, val, side) => {
       if (val === undefined || val === null || !str(val).trim()) return; // trường trống = không kiểm tra
       const v = side === 'tkx' ? hx[k] : hn[k];
-      if (!eq(v, val)) err(k, `${side.toUpperCase()} phải là "${val}"`);
+      if (!eq(v, val)) mark(k, side, `Phải là "${val}"`);
     };
-    [hasX && 'tkx', hasN && 'tkn'].filter(Boolean).forEach((s) => {
+    [hasX && 'tkx', !oversea && hasN && 'tkn'].filter(Boolean).forEach((s) => {
       fixed('ptvc', E.ptvc, s); fixed('plHD', E.plHD, s); fixed('plGia', E.plGia, s);
       fixed('ddNhan', E.ddNhan, s); fixed('ddXep', E.ddXep, s); fixed('maNuoc', E.maNuoc, s);
     });
     if (hasX && !E.vanDonTKX.includes(str(hx.vanDon))) err('vanDon', `Vận đơn TKX phải bắt đầu bằng ${E.vanDonTKX.join(' hoặc ')}`);
-    if (hasN && !E.vanDonTKN.includes(str(hn.vanDon))) err('vanDon', `Vận đơn TKN phải bắt đầu bằng ${E.vanDonTKN.join(' hoặc ')}`);
-    ok('vanDon');
+    if (!oversea && hasN && !E.vanDonTKN.includes(str(hn.vanDon))) err('vanDon', `Vận đơn TKN phải bắt đầu bằng ${E.vanDonTKN.join(' hoặc ')}`);
+    if (!oversea) ok('vanDon');
     if (hasN) {
     fixed('maNXK', E.maNNK_TKN, 'tkn');
-    if (str(E.tenNNK_TKN).trim() && !eq(hn.tenNXK, E.tenNNK_TKN)) err('tenNXK', `Tên NNK trên TKN phải là "${E.tenNNK_TKN}"`);
-    fixed('tenDDNhan', E.tenDDNhan_TKN, 'tkn');
+    if (str(E.tenNNK_TKN).trim() && !eq(hn.tenNXK, E.tenNNK_TKN)) mark('tenNXK', 'tkn', `Phải là "${E.tenNNK_TKN}"`);
+    if (!oversea) fixed('tenDDNhan', E.tenDDNhan_TKN, 'tkn');
     fixed('ddLK', E.ddLK_TKN, 'tkn'); fixed('tenDDLK', E.tenDDLK_TKN, 'tkn');
-    if (str(E.diaChi_TKN).trim() && alnum(hn.diaChi) !== alnum(E.diaChi_TKN)) err('diaChi', 'Địa chỉ trên TKN không đúng mẫu');
+    if (str(E.diaChi_TKN).trim() && alnum(hn.diaChi) !== alnum(E.diaChi_TKN)) mark('diaChi', 'tkn', 'Không đúng địa chỉ DN nhập khẩu');
     }
     if (hasX && ![E.diaChi_TKN, ...E.diaChiTKX].some((a) => a && alnum(a) === alnum(hx.diaChi))) warn('diaChi', 'Địa chỉ trên TKX không khớp danh sách địa chỉ Seojin (so bỏ dấu câu)');
-    ['ddNhan', 'ddXep', 'maNuoc', 'maNXK', 'diaChi', 'ptvc', 'plHD', 'plGia'].forEach(ok);
+    (oversea ? ['maNXK', 'diaChi'] : ['ddNhan', 'ddXep', 'maNuoc', 'maNXK', 'diaChi', 'ptvc', 'plHD', 'plGia']).forEach(ok);
+    if (oversea && str(E.tenNNK_TKN).trim()) ok('tenNXK');
     if (str(E.ddLK_TKN).trim()) ok('ddLK');
     if (str(E.tenDDLK_TKN).trim()) ok('tenDDLK');
 
@@ -603,7 +622,7 @@
         warnings: count('warn') + lines.filter((l) => l.ok && l.warn).length,
         lineErrors: lines.filter((l) => !l.ok).length,
       },
-      track, hasX, hasN, single: !both,
+      track, hasX, hasN, single: !both && !oversea, mode: oversea ? 'oversea' : 'domestic',
     };
   }
 

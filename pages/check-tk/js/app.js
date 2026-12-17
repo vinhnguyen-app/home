@@ -9,7 +9,10 @@
 
   const SHEET_KEY = 'checktk.sheet.v1';
   // sheet: dữ liệu Google Sheet (nạp từ bộ nhớ máy sau khi trang hiện, rồi đồng bộ nền)
-  const state = { TKX: null, TKN: null, orig: { TKX: null, TKN: null }, sheet: null, sheetLinks: null, result: null };
+  const MODE_KEY = 'checktk.mode';
+  const state = { TKX: null, TKN: null, orig: { TKX: null, TKN: null }, sheet: null, sheetLinks: null, result: null,
+    mode: localStorage.getItem(MODE_KEY) === 'oversea' ? 'oversea' : 'domestic', saved: {} };
+  const isOversea = () => state.mode === 'oversea';
   try { localStorage.removeItem('checktk.reference.v1'); } catch (e) { /* bỏ file tham chiếu .xlsb cũ */ }
   /** Tham chiếu dùng để kiểm tra: dữ liệu Google Sheet */
   const activeRef = () => state.sheet;
@@ -87,6 +90,7 @@
     for (const f of files) {
       try {
         const d = C.parseDeclaration(await readBuf(f), f.name, CFG);
+        if (isOversea() && d.type === 'TKX') throw new Error(`"${f.name}" là tờ khai xuất. Tab Import - Oversea chỉ kiểm tra tờ khai nhập; tờ khai xuất mở ở tab Import - Domestics.`);
         state[d.type] = d;
         state.orig[d.type] = clone(d);
         const slot = $('slot' + d.type);
@@ -160,15 +164,20 @@
     $('result').hidden = !ready;
     $('btnExport').disabled = !ready;
     if (!ready) { $('summary').innerHTML = ''; return; }
-    state.result = C.compare(state.TKX, state.TKN, CFG, activeRef());
+    state.result = C.compare(state.TKX, state.TKN, CFG, activeRef(), { mode: state.mode });
     render();
   }
+
+  /** Ô giá trị bị đánh dấu (khác sheet kế hoạch, sai giá trị chuẩn): tô màu + thông báo ngay dưới giá trị */
+  const cellCls = (h, side) => [HEADER_NUM.has(h.key) ? 'num' : '', h.cell[side].length ? (h.cell[side].some((c) => c.level === 'error') ? 'c-err' : 'c-warn') : ''].join(' ');
+  const cellNotes = (list) => list.map((c) => `<div class="cmsg ${c.level}">${c.level === 'error' ? '✗' : '?'} ${esc(c.msg)}</div>`).join('');
 
   function render() {
     const r = state.result, s = r.summary, only = $('onlyIssues').checked;
     $('summary').innerHTML = (s.errors ? `<span class="pill err">${s.errors} lỗi</span>` : `<span class="pill ok">Không lỗi</span>`)
       + (s.warnings ? `<span class="pill warn">${s.warnings} cảnh báo</span>` : '');
-    $('general').innerHTML = r.general.map((g) => `<li class="${g.status}">${esc(g.msg)}</li>`).join('')
+    $('general').innerHTML = (r.mode === 'oversea' ? '<li class="warn" style="background:#eef3ff;color:#2557d6">Import - Oversea: kiểm tra TKN với thông tin DN, danh mục NVL và quy đổi code MES</li>' : '')
+      + r.general.map((g) => `<li class="${g.status}">${esc(g.msg)}</li>`).join('')
       + (r.single ? `<li class="warn" style="background:#eef3ff;color:#2557d6">Mới mở ${r.hasX ? 'TKX' : 'TKN'}: chỉ kiểm tra tờ khai này${r.track ? ' với kế hoạch' : ''}. Mở thêm ${r.hasX ? 'TKN' : 'TKX'} để đối chiếu hai bên.</li>` : '')
       + (r.track ? `<li class="warn" style="background:#eef0f3;color:#3b4252">${r.track.mst !== undefined && activeRef() && activeRef().source === 'sheet'
         ? `Kế hoạch: TKX ${esc(r.track.stk)}${r.track.lhX ? ' (' + esc(r.track.lhX) + ')' : ''} · ${esc(r.track.tenNXK)}${r.track.mst ? ' MST ' + esc(r.track.mst) : ''} · HĐ ${esc(r.track.vatNo)} ngày ${esc(r.track.vatDate)} · loại hình TKN yêu cầu ${esc(r.track.expectedType)}${r.track.impNo ? ' · TKN ' + esc(r.track.impNo) : ''}${r.track.note ? ' · ' + esc(r.track.note) : ''}`
@@ -184,8 +193,8 @@
       <tr class="${h.status}">
         <td>${icon(h.status)}</td>
         <td class="lb">${esc(h.label)}</td>
-        <td class="${HEADER_NUM.has(h.key) ? 'num' : ''}">${h.tkx === null && (!state.TKX || state.TKX.header[h.key] === null) ? '<span class="ed" style="pointer-events:none"></span>' : ed('TKX', 'h', h.key, undefined, h.tkx)}</td>
-        <td class="${HEADER_NUM.has(h.key) ? 'num' : ''}">${ed('TKN', 'h', h.key, undefined, h.tkn)}${h.msgs.length ? `<div class="msg">${h.msgs.map(esc).join('<br>')}</div>` : ''}</td>
+        <td class="${cellCls(h, 'tkx')}">${h.tkx === null && (!state.TKX || state.TKX.header[h.key] === null) ? '<span class="ed" style="pointer-events:none"></span>' : ed('TKX', 'h', h.key, undefined, h.tkx)}${cellNotes(h.cell.tkx)}</td>
+        <td class="${cellCls(h, 'tkn')}">${ed('TKN', 'h', h.key, undefined, h.tkn)}${cellNotes(h.cell.tkn)}${h.msgs.length ? `<div class="msg">${h.msgs.map(esc).join('<br>')}</div>` : ''}</td>
       </tr>`).join('')}</tbody></table>`;
     $('hgrid').innerHTML = rows.length ? table(rows.slice(0, half)) + (rows.length > half ? table(rows.slice(half)) : '<div></div>') : '<p>Phần đầu không có lỗi.</p>';
 
@@ -251,7 +260,7 @@
     if (!el.classList || !el.classList.contains('ed')) return;
     if (commitEdit(el)) {
       const next = e.relatedTarget && e.relatedTarget.classList && e.relatedTarget.classList.contains('ed') ? keyOf(e.relatedTarget) : null;
-      state.result = C.compare(state.TKX, state.TKN, CFG, activeRef());
+      state.result = C.compare(state.TKX, state.TKN, CFG, activeRef(), { mode: state.mode });
       render();
       refocus(next);
     }
@@ -302,13 +311,6 @@
     state.TKX = state.TKN = state.result = null; state.orig = { TKX: null, TKN: null };
     ['TKX', 'TKN'].forEach((t) => { const s = $('slot' + t); s.classList.remove('filled'); s.querySelector('.fname').textContent = 'chưa có'; });
     setError(''); run();
-  });
-  $('emails').innerHTML = CFG.emails.map((m, i) => `<button class="btn ghost small" data-i="${i}" title="${esc(m.text)}">Copy: ${esc(m.label)}</button>`).join('');
-  $('emails').addEventListener('click', async (e) => {
-    const b = e.target.closest('button'); if (!b) return;
-    const m = CFG.emails[+b.dataset.i];
-    try { await navigator.clipboard.writeText(m.text); b.textContent = 'Đã copy'; setTimeout(() => { b.textContent = 'Copy: ' + m.label; }, 1200); }
-    catch (err) { setError('Trình duyệt chặn copy: ' + err.message); }
   });
 
   // ---------- thông tin DN và link sheet: hệ thống (settings/check-tk) + riêng user (userSettings/<user>.checkTk) ----------
@@ -403,7 +405,29 @@
   $('btnSetReset').addEventListener('click', (e) => { e.preventDefault(); if (confirm('Xóa cài đặt riêng và dùng lại thông tin mặc định của hệ thống?')) saveSettings(true); });
   $('btnSetCancel').addEventListener('click', (e) => { e.preventDefault(); $('dlgSettings').close(); });
 
+  // ---------- Tab: Import - Domestics / Import - Oversea (dùng chung Cài đặt, sheet quy đổi code MES, danh mục NVL) ----------
+  function setSlot(t) {
+    const s = $('slot' + t), d = state[t];
+    s.classList.toggle('filled', !!d);
+    s.querySelector('.fname').textContent = d ? d.fileName : 'chưa có';
+    s.title = d ? `${d.fileName} · ${d.lines.length} dòng hàng` : (t === 'TKX' ? 'Tờ khai xuất' : 'Tờ khai nhập');
+  }
+  function setMode(mode) {
+    if (mode === state.mode && document.body.dataset.mode === mode) return;
+    state.saved[state.mode] = { TKX: state.TKX, TKN: state.TKN, orig: state.orig };
+    state.mode = mode;
+    try { localStorage.setItem(MODE_KEY, mode); } catch (e) { /* bỏ qua */ }
+    const sv = state.saved[mode] || { TKX: null, TKN: null, orig: { TKX: null, TKN: null } };
+    state.TKX = sv.TKX; state.TKN = sv.TKN; state.orig = sv.orig; state.result = null;
+    document.body.dataset.mode = mode;
+    document.querySelectorAll('.tabs [data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
+    setSlot('TKX'); setSlot('TKN'); setError('');
+    run();
+  }
+  document.querySelectorAll('.tabs [data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+
   // ---------- khởi động: hiện trang trước, dữ liệu nặng nạp sau ----------
+  setMode(state.mode);
   applyConfig();
   idle(() => {
     const cached = loadSheet();
