@@ -14,7 +14,7 @@
     Admin sửa ở trang Admin > Cài đặt hệ thống. Mỗi user có thể ghi đè bằng cài đặt riêng: userSettings/<username> { checkTk: { company, sheets } }.
     guard.js kiểm tra đăng nhập (Admin xem được mọi ứng dụng) + thêm menu Home / Ứng dụng.
   -->
-  <link rel="stylesheet" href="check-tk/css/style.css?v=5">
+  <link rel="stylesheet" href="check-tk/css/style.css?v=6">
   <style>
     body { opacity: 0; transition: opacity .2s; } body.ready { opacity: 1; }
     .who { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); border-left: 1px solid var(--line); padding-left: 10px; }
@@ -30,6 +30,12 @@
     .toolbar { justify-content: flex-start !important; align-items: center !important; } .toolbar .tools { flex: none; margin-left: 0; }
     .htab td.c-err { background: var(--err-bg); } .htab td.c-warn { background: var(--warn-bg); }
     .htab td.c-err .ed { color: var(--err); font-weight: 700; }
+    table.ovs { border-collapse: collapse; width: 100%; background: #fff; table-layout: fixed; }
+    table.ovs th, table.ovs td { border: 1px solid #eef0f3; padding: 4px 7px; text-align: left; vertical-align: top; word-break: break-word; }
+    table.ovs th { background: #f6f7f9; font-size: 12px; } table.ovs th:first-child { width: 26px; } table.ovs th:nth-child(2) { width: 170px; }
+    table.ovs td.empty { background: #fffbe6; } table.ovs td.c-ok { background: #f3faf6; }
+    table.ovs td.c-err { background: var(--err-bg); color: var(--err); font-weight: 600; } table.ovs td.c-warn { background: var(--warn-bg); }
+    .ok-tick { color: var(--ok); font-weight: 700; } .bad-x { color: var(--err); font-weight: 700; } .warn-q { color: var(--warn); font-weight: 700; }
     table.docs { border-collapse: collapse; width: 100%; background: #fff; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 10px; }
     table.docs td { padding: 5px 8px; border-bottom: 1px solid #eef0f3; vertical-align: top; } table.docs tr.warn td { background: var(--warn-bg); }
     table.docs td.dfile { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
@@ -106,7 +112,9 @@
         <ul class="general" id="general"></ul>
       </div>
 
-      <h2>Phần đầu tờ khai <small>bấm vào giá trị để sửa, Enter để đối chiếu lại</small></h2>
+      <h2 id="ovsTitle" hidden>Đối chiếu TKN với chứng từ <small>✓ khớp · ô đỏ lệch · ô vàng nhạt: chứng từ không có thông tin này · bấm giá trị TKN để sửa</small></h2>
+      <div id="ovsGrid" class="table-wrap" hidden></div>
+      <h2><span class="only-dom">Phần đầu tờ khai</span><span class="only-ovs">Thông tin khác trên TKN</span> <small>bấm vào giá trị để sửa, Enter để đối chiếu lại</small></h2>
       <div class="hgrid" id="hgrid"></div>
 
       <h2>Dòng hàng <small>mỗi ô: dòng trên TKX, dòng giữa TKN, dòng dưới kết quả · ô đỏ lệch, ô vàng cần xem lại</small></h2>
@@ -135,11 +143,11 @@
   </dialog>
 
   <!-- SheetJS (thư viện đọc Excel) nạp trễ trong app.js khi cần, để trang mở nhanh -->
-  <script src="check-tk/js/config.js?v=5"></script>
-  <script src="check-tk/js/core.js?v=5"></script>
-  <script src="check-tk/js/docs.js?v=5"></script>
-  <script src="check-tk/js/gemini.js?v=5"></script>
-  <script src="check-tk/js/app.js?v=5"></script>
+  <script src="check-tk/js/config.js?v=6"></script>
+  <script src="check-tk/js/core.js?v=6"></script>
+  <script src="check-tk/js/docs.js?v=6"></script>
+  <script src="check-tk/js/gemini.js?v=6"></script>
+  <script src="check-tk/js/app.js?v=6"></script>
   <script type="module">
   // Thông tin DN và link Google Sheet:
   //  - chung của hệ thống: settings/check-tk { company, sheets } (Admin sửa ở trang Admin)

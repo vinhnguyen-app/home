@@ -531,6 +531,7 @@
     // 8. Oversea: sheet kế hoạch nhập + chứng từ (invoice, packing, vận đơn, thông báo cước / debit)
     const docs = (opts && opts.docs) || [];
     const impPlan = oversea && hasN ? findImpPlan(ref, hn) : null;
+    let ovs = null; // bảng đối chiếu theo cột chứng từ (tab Oversea)
     if (oversea && hasN) {
       const nameIn2 = (short, full) => { const w = words(short).filter((x) => !/^(CO|LTD|LIMITED|COMPANY|CORP|INC|THE)$/.test(x)); const have = new Set(words(full)); return !w.length || w.every((x) => have.has(x)); };
       const same = (a, b) => str(a).trim().toUpperCase() === str(b).trim().toUpperCase();
@@ -542,41 +543,58 @@
         else mark(k, 'tkn', `${src}: ${typeof val === 'number' ? fmtNum(val) : val}`, level);
       };
       if (ref && ref.imp && ref.imp.count && !impPlan) warn('vanDonFull', `Không tìm thấy vận đơn ${str(hn.vanDonFull)} / hóa đơn ${str(hn.soHD)} trong sheet kế hoạch nhập`);
-      if (impPlan) {
-        const P = 'Kế hoạch nhập';
-        checkVal('vanDonFull', impPlan.bill, P, (a, b) => billKey(a) === billKey(b));
-        checkVal('soHD', impPlan.invoice, P, (a, b) => invKey(a) === invKey(b));
-        checkVal('ngayHD', impPlan.invDate, P, same);
-        checkVal('incoterm', impPlan.term, P, same);
-        checkVal('loaiHinh', impPlan.reqType, P, same);
-        checkVal('ngayDen', impPlan.eta, P, same, 'warn');
-        if (impPlan.tenNXK && !nameIn2(impPlan.tenNXK, hn.tenNNK)) mark('tenNNK', 'tkn', `${P}: ${impPlan.tenNXK}`, 'warn');
-      }
-      for (const d of docs) {
-        const src = d.label;
-        if (d.kind === 'invoice') {
-          checkVal('soHD', d.no, src, (a, b) => invKey(a) === invKey(b));
-          checkVal('ngayHD', d.date, src, same);
-          checkVal('incoterm', d.term, src, same);
-          checkVal('currency', d.currency, src, same);
-          if (typeof d.total === 'number') checkVal('tongTriGia', d.total, src, (a, b) => near(a, b, 0.011));
-        } else if (d.kind === 'packing') {
-          if (typeof d.cartons === 'number') checkVal('kien', d.cartons, src, (a, b) => near(a, b, 0));
-          if (typeof d.gross === 'number') checkVal('trongLuong', d.gross, src, (a, b) => near(a, b, Math.max(0.05, b * 0.02)), 'warn');
-        } else if (d.kind === 'freight' || d.kind === 'bill' || d.kind === 'an') {
-          checkVal('vanDonFull', d.bill, src, (a, b) => billKey(a) === billKey(b));
-          if (typeof d.pieces === 'number') checkVal('kien', d.pieces, src, (a, b) => near(a, b, 0));
-          if (typeof d.gross === 'number') checkVal('trongLuong', d.gross, src, (a, b) => near(a, b, d.kind === 'bill' ? 0.001 : Math.max(0.1, b * 0.02)), d.kind === 'bill' ? 'error' : 'warn');
-          if (d.eta) checkVal('ngayDen', d.eta, src, same);
-          if (d.kind === 'freight' && typeof d.freight === 'number') {
-            if (d.currency && hn.freightCur && !same(d.currency, hn.freightCur)) mark('freightCur', 'tkn', `${src}: ${d.currency}`);
-            else checkVal('freight', d.freight, src, (a, b) => near(a, b, 1));
-          }
+      // Bảng đối chiếu theo cột chứng từ: mỗi trường lấy giá trị từ từng loại chứng từ (không có thì để trống)
+      const colOf = (d) => (d.kind === 'invoice' || d.kind === 'packing' ? 'invoice' : d.kind === 'bill' ? 'bill' : d.kind === 'freight' ? 'debit' : d.kind === 'an' ? 'an' : null);
+      const num = (v) => (typeof v === 'number' ? v : null);
+      const gw = (d) => (d.kind === 'bill' ? 0.001 : null); // vận đơn: trọng lượng phải đúng; chứng từ khác: lệch nhỏ chỉ cảnh báo
+      const F = [
+        { k: 'vanDonFull', label: 'Số vận đơn', eq: (a, b) => billKey(a) === billKey(b),
+          doc: (d) => (['bill', 'freight', 'an'].includes(d.kind) ? d.bill : ''), plan: (p) => p.bill },
+        { k: 'soHD', label: 'Số hóa đơn', eq: (a, b) => invKey(a) === invKey(b), doc: (d) => (d.kind === 'invoice' ? d.no : ''), plan: (p) => p.invoice },
+        { k: 'ngayHD', label: 'Ngày hóa đơn', eq: same, doc: (d) => (d.kind === 'invoice' ? d.date : ''), plan: (p) => p.invDate },
+        { k: 'incoterm', label: 'Điều kiện giá', eq: same, doc: (d) => (d.kind === 'invoice' ? d.term : ''), plan: (p) => p.term },
+        { k: 'currency', label: 'Mã tiền hóa đơn', eq: same, doc: (d) => (d.kind === 'invoice' ? d.currency : '') },
+        { k: 'tongTriGia', label: 'Tổng trị giá hóa đơn', eq: (a, b) => near(a, b, 0.011), doc: (d) => (d.kind === 'invoice' ? num(d.total) : null) },
+        { k: 'kien', label: 'Số kiện', eq: (a, b) => near(a, b, 0), doc: (d) => num(d.kind === 'packing' ? d.cartons : ['bill', 'freight', 'an'].includes(d.kind) ? d.pieces : null) },
+        { k: 'trongLuong', label: 'Trọng lượng gross (kg)', eq: (a, b, d) => near(a, b, gw(d) ?? Math.max(0.1, b * 0.02)),
+          level: (d) => (d.kind === 'bill' ? 'error' : 'warn'), doc: (d) => num(['packing', 'bill', 'freight', 'an'].includes(d.kind) ? d.gross : null) },
+        { k: 'ngayDen', label: 'Ngày hàng đến', eq: same, doc: (d) => (d.kind === 'an' ? d.eta : ''), plan: (p) => p.eta, planLevel: 'warn' },
+        { k: 'freight', label: 'Phí vận chuyển', eq: (a, b) => near(a, b, 1), doc: (d) => (d.kind === 'freight' ? num(d.freight) : null) },
+        { k: 'freightCur', label: 'Mã tiền phí vận chuyển', eq: same, doc: (d) => (d.kind === 'freight' ? d.currency : '') },
+        { k: 'loaiHinh', label: 'Loại hình', eq: same, plan: (p) => p.reqType },
+        { k: 'tenNNK', label: 'Tên người xuất khẩu', eq: (a, b) => nameIn2(b, a), plan: (p) => p.tenNXK, planLevel: 'warn' },
+      ];
+      const COLS = [['invoice', 'Invoice / Packing'], ['bill', 'Bill'], ['debit', 'Debit / Cước'], ['an', 'AN'], ['plan', 'Kế hoạch nhập']];
+      const filled = (v) => v !== undefined && v !== null && str(v).trim() !== '';
+      ovs = { cols: COLS, rows: [] };
+      for (const f of F) {
+        const tv = hn[f.k];
+        const row = { key: f.k, label: f.label, tkn: tv, cells: {}, compared: 0, status: 'none' };
+        for (const [col, colLabel] of COLS) {
+          const srcs = col === 'plan'
+            ? (impPlan && f.plan ? [{ v: f.plan(impPlan), d: { kind: 'plan' }, level: f.planLevel }] : [])
+            : docs.filter((d) => colOf(d) === col && f.doc).map((d) => ({ v: f.doc(d), d, level: f.level ? f.level(d) : 'error' }));
+          const vals = srcs.filter((x) => filled(x.v));
+          if (!vals.length) { row.cells[col] = { v: null, st: 'empty' }; continue; }
+          let st = 'ok';
+          if (filled(tv)) {
+            for (const x of vals) {
+              if (f.eq(tv, x.v, x.d)) continue;
+              st = x.level === 'warn' && st !== 'error' ? 'warn' : 'error';
+              mark(f.k, 'tkn', `${colLabel}: ${typeof x.v === 'number' ? fmtNum(x.v) : x.v}`, x.level === 'warn' ? 'warn' : 'error');
+            }
+            row.compared++;
+          } else st = 'none';
+          const shown = [...new Set(vals.map((x) => (typeof x.v === 'number' ? fmtNum(x.v) : str(x.v))))];
+          row.cells[col] = { v: shown.join(' / '), raw: vals[0].v, st };
         }
+        const sts = Object.values(row.cells).map((c) => c.st);
+        row.status = !filled(tv) ? 'empty' : sts.includes('error') ? 'error' : sts.includes('warn') ? 'warn' : row.compared ? 'ok' : 'none';
+        if (row.status === 'ok') ok(f.k);
+        if (row.status === 'empty' && row.compared === 0 && sts.some((x) => x !== 'empty')) warn(f.k, 'TKN chưa có giá trị');
+        ovs.rows.push(row);
       }
     }
-    if (str(E.ddLK_TKN).trim()) ok('ddLK');
-    if (str(E.tenDDLK_TKN).trim()) ok('tenDDLK');
 
     // ================= Dòng hàng =================
     const general = [];
@@ -721,7 +739,7 @@
         warnings: count('warn') + lines.filter((l) => l.ok && l.warn).length,
         lineErrors: lines.filter((l) => !l.ok).length,
       },
-      track, impPlan, docs, hasX, hasN, single: !both && !oversea, mode: oversea ? 'oversea' : 'domestic',
+      track, impPlan, docs, ovs, hasX, hasN, single: !both && !oversea, mode: oversea ? 'oversea' : 'domestic',
     };
   }
 

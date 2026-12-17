@@ -295,8 +295,26 @@
     const n = editCount();
     $('btnUndo').hidden = !n; $('editCount').textContent = n;
 
-    // ----- phần đầu: chia 2 bảng -----
-    const rows = r.header.filter((h) => !only || h.status === 'error' || h.status === 'warn');
+    // ----- Oversea: bảng đối chiếu theo cột chứng từ -----
+    const ovsKeys = new Set(r.ovs ? r.ovs.rows.map((x) => x.key) : []);
+    if (r.ovs) {
+      const hmap = Object.fromEntries(r.header.map((h) => [h.key, h]));
+      const list = r.ovs.rows.filter((x) => !only || ['error', 'warn', 'empty'].includes(x.status));
+      const ST = { ok: '<span class="ok-tick">✓</span>', error: '<span class="bad-x">✗</span>', warn: '<span class="warn-q">?</span>' };
+      $('ovsGrid').innerHTML = `<table class="ovs"><thead><tr><th></th><th>Trường</th><th>TKN</th>${r.ovs.cols.map(([, lb]) => `<th>${esc(lb)}</th>`).join('')}</tr></thead><tbody>${list.map((x) => {
+        const h = hmap[x.key] || { cell: { tkn: [] }, msgs: [] };
+        const tcls = x.status === 'empty' ? 'empty' : x.status === 'error' ? 'c-err' : x.status === 'warn' ? 'c-warn' : x.status === 'ok' ? 'c-ok' : '';
+        return `<tr class="${x.status}"><td>${x.status === 'ok' ? icon('ok') : x.status === 'error' ? icon('error') : x.status === 'warn' || x.status === 'empty' ? icon('warn') : ''}</td>
+          <td class="lb">${esc(x.label)}</td>
+          <td class="${tcls}">${ed('TKN', 'h', x.key, undefined, x.tkn)}${x.status === 'ok' ? ' ' + ST.ok : ''}${h.msgs.length ? `<div class="msg">${h.msgs.map(esc).join('<br>')}</div>` : ''}</td>
+          ${r.ovs.cols.map(([c]) => { const v = x.cells[c]; return `<td class="${v.st === 'empty' ? 'empty' : v.st === 'error' ? 'c-err' : v.st === 'warn' ? 'c-warn' : v.st === 'ok' ? 'c-ok' : ''}">${v.st === 'empty' ? '' : esc(v.v)}${ST[v.st] ? ' ' + ST[v.st] : ''}</td>`; }).join('')}</tr>`;
+      }).join('')}</tbody></table>`;
+    }
+    $('ovsGrid').hidden = !r.ovs;
+    $('ovsTitle').hidden = !r.ovs;
+
+    // ----- phần đầu: chia 2 bảng (tab Oversea: các trường còn lại) -----
+    const rows = r.header.filter((h) => !ovsKeys.has(h.key) && (!only || h.status === 'error' || h.status === 'warn'));
     const half = Math.ceil(rows.length / 2);
     const table = (list) => `<table class="htab"><colgroup><col class="c-st"><col class="c-lb"><col><col></colgroup>
       <thead><tr><th></th><th>Trường</th><th>TKX${state.TKX ? '' : ' <small>(chưa mở)</small>'}</th><th>TKN${state.TKN ? '' : ' <small>(chưa mở)</small>'}</th></tr></thead><tbody>${list.map((h) => `
