@@ -799,7 +799,11 @@
 
     // ================= Domestics: hóa đơn GTGT (PDF) =================
     for (const m of planMissing) general.push({ status: 'warn', msg: m });
-    const vat = !oversea ? docs.find((d) => d.kind === 'vat') : null;
+    // nhiều hóa đơn: lấy hóa đơn trùng số HĐ trên TKN, không có thì hóa đơn đầu tiên
+    const vats = !oversea ? docs.filter((d) => d.kind === 'vat') : [];
+    const sameNo = (d) => d.no && hasN && str(hn.soHD).trim() && (invKey(d.no) === invKey(hn.soHD) || invKey(hn.soHD).endsWith(invKey(d.no)));
+    const vat = vats.find(sameNo) || vats[0] || null;
+    if (vats.length > 1) general.push({ status: vats.some(sameNo) ? 'info' : 'warn', msg: `Đã mở ${vats.length} hóa đơn, đối chiếu TKN với hóa đơn số ${vat.no || '?'}${vats.some(sameNo) ? ' (trùng số HĐ trên TKN)' : ' (không có hóa đơn nào trùng số HĐ trên TKN)'}` });
     if (vat) {
       const g = (st, msg) => general.push({ status: st, msg: 'Hóa đơn GTGT: ' + msg });
       const digitsOf = (s) => str(s).replace(/\D/g, '');

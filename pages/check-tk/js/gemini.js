@@ -5,7 +5,9 @@
  */
 (function (root) {
   const BASE = 'https://generativelanguage.googleapis.com/v1beta';
-  const PREFERRED = ['gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+  // Ưu tiên model nhanh, ổn định; model lỗi (503 quá tải, 429 hết hạn mức, 404) hoặc chậm quá TIMEOUT thì thử model kế tiếp
+  const PREFERRED = ['gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+  const TIMEOUT = 60000;
   const SKIP = ['image', 'tts', 'live', 'audio', 'embedding', 'robotics', 'computer-use', 'veo', 'imagen', 'gemma', 'aqa', 'learnlm'];
 
   const PROMPT = `Bạn đọc chứng từ xuất nhập khẩu (scan). Xác định loại và bóc số liệu, trả về DUY NHẤT một JSON:
@@ -23,9 +25,10 @@ Quy ước: invoice = commercial invoice; packing = packing list; bill = vận �
 freight = thông báo cước, debit note, hóa đơn cước. Một trang vừa là vận đơn vừa kèm invoice thì chọn loại chiếm phần chính.
 Số viết dạng số JSON (không dấu phẩy ngăn cách nghìn). Trường không có thì để "" hoặc null. Không thêm chữ ngoài JSON.`;
 
-  const PROMPT_VAT = `Bạn đọc hóa đơn giá trị gia tăng (hóa đơn GTGT / hóa đơn điện tử Việt Nam). Trả về DUY NHẤT một JSON:
+  const PROMPT_VAT = `Bạn đọc hóa đơn điện tử Việt Nam (hóa đơn GTGT hoặc hóa đơn bán hàng). Trả về DUY NHẤT một JSON:
 {
- "kind": "vat" (nếu không phải hóa đơn GTGT thì "other"),
+ "kind": "vat" (hóa đơn GTGT hoặc hóa đơn bán hàng / sales invoice; nếu không phải hóa đơn thì "other"),
+ "invoiceType": "GTGT" | "BAN_HANG",
  "invoiceNo": "số hóa đơn", "invoiceSerial": "ký hiệu", "invoiceDate": "dd/mm/yyyy", "currency": "VND/USD...",
  "sellerName": "", "sellerTaxCode": "", "buyerName": "tên đơn vị mua hàng", "buyerTaxCode": "", "buyerAddress": "",
  "vatRate": "thuế suất GTGT ghi trên hóa đơn, vd 0%, 8%, 10%, KCT", "vatAmount": số tiền thuế GTGT,
@@ -35,10 +38,16 @@ Số viết dạng số JSON (không dấu phẩy ngăn cách nghìn). Trường
 Số viết dạng số JSON (không dấu ngăn cách nghìn; chú ý hóa đơn VN dùng dấu chấm ngăn cách nghìn và dấu phẩy thập phân). Trường không có thì để "" hoặc null. Không thêm chữ ngoài JSON.`;
 
   async function call(method, path, key, body) {
-    const res = await fetch(`${BASE}/${path}`, {
-      method, headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
-      body: body ? JSON.stringify(body) : undefined,
-    });
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctl && setTimeout(() => ctl.abort(), TIMEOUT);
+    let res;
+    try {
+      res = await fetch(`${BASE}/${path}`, {
+        method, headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
+        body: body ? JSON.stringify(body) : undefined, signal: ctl ? ctl.signal : undefined,
+      });
+    } catch (e) { return [e.name === 'AbortError' ? 408 : 0, { error: { message: e.name === 'AbortError' ? 'quá thời gian chờ' : String(e.message || e) } }]; }
+    finally { if (timer) clearTimeout(timer); }
     let data = {};
     try { data = await res.json(); } catch (e) { /* trống */ }
     return [res.status, data];
@@ -54,7 +63,7 @@ Số viết dạng số JSON (không dấu ngăn cách nghìn; chú ý hóa đơ
       .map((m) => String(m.name || '').replace('models/', ''))
       .filter((m) => m.startsWith('gemini-') && m.includes('flash') && !SKIP.some((w) => m.includes(w)));
     const first = PREFERRED.filter((m) => names.includes(m));
-    const rest = names.filter((m) => !first.includes(m) && !/preview|exp/.test(m)).sort().reverse();
+    const rest = names.filter((m) => !first.includes(m) && !/preview|exp|omni/.test(m)).sort().reverse();
     models = first.concat(rest);
     if (!models.length) models = PREFERRED.slice();
     return models;
@@ -67,25 +76,44 @@ Số viết dạng số JSON (không dấu ngăn cách nghìn; chú ý hóa đơ
   };
 
   /** Đọc 1 file (ArrayBuffer) → JSON thô từ Gemini. */
-  async function readDoc(buf, mime, key, kind) {
+  /** Dòng hàng hợp lý: số lượng × đơn giá ≈ thành tiền (phát hiện đọc nhầm dấu ngăn cách nghìn kiểu VN). */
+  function linesOk(j) {
+    const ls = Array.isArray(j && j.lines) ? j.lines : [];
+    return ls.every((l) => {
+      const q = Number(l.qty), p = Number(l.price), a = Number(l.amount);
+      if (!Number.isFinite(q) || !Number.isFinite(p) || !Number.isFinite(a) || !a) return true;
+      return Math.abs(q * p - a) <= Math.max(1, Math.abs(a) * 0.01);
+    });
+  }
+  /**
+   * Đọc 1 file → JSON thô từ Gemini. kind 'vat' = hóa đơn GTGT. text: chữ đã trích từ PDF có chữ
+   * (gửi chữ thay cho file: nhanh hơn nhiều); không có thì gửi nguyên file (bản scan / ảnh).
+   */
+  async function readDoc(buf, mime, key, kind, text) {
     const prompt = kind === 'vat' ? PROMPT_VAT : PROMPT;
     if (!key) throw new Error('Chưa có key Gemini (Admin cài ở trang Admin > Cài đặt hệ thống > Key Gemini).');
     const list = await pickModels(key);
     const body = {
-      contents: [{ role: 'user', parts: [{ inline_data: { mime_type: mime, data: b64(buf) } }, { text: prompt }] }],
+      contents: [{ role: 'user', parts: [text ? { text: 'Nội dung chữ trích từ file PDF chứng từ:\n' + text } : { inline_data: { mime_type: mime, data: b64(buf) } }, { text: prompt }] }],
       generationConfig: { response_mime_type: 'application/json', temperature: 0 },
     };
-    let last = '';
-    for (const m of list) {
+    let last = '', fallback = null;
+    for (const m of list.slice(0, 6)) {
       const [st, data] = await call('POST', `models/${m}:generateContent`, key, body);
       if (st === 200) {
-        const text = ((((data.candidates || [])[0] || {}).content || {}).parts || []).filter((p) => p.text && !p.thought).map((p) => p.text).join('');
-        try { return JSON.parse(text.replace(/^```(json)?|```$/g, '').trim()); } catch (e) { last = 'Gemini trả về không phải JSON'; continue; }
+        const out = ((((data.candidates || [])[0] || {}).content || {}).parts || []).filter((p) => p.text && !p.thought).map((p) => p.text).join('');
+        let j;
+        try { j = JSON.parse(out.replace(/^```(json)?|```$/g, '').trim()); } catch (e) { last = 'Gemini trả về không phải JSON'; continue; }
+        if (linesOk(j)) return j;
+        if (!fallback) fallback = j; // số liệu dòng hàng không khớp (lượng × giá ≠ tiền): thử model khác
+        last = 'dòng hàng đọc chưa khớp';
+        continue;
       }
       last = errMsg(data) || 'HTTP ' + st;
       if (st === 400 && /api key/i.test(last)) throw new Error('Google từ chối key Gemini: ' + last.slice(0, 200));
       // 404 (model không có), 429 (hết hạn mức), 5xx: thử model kế tiếp
     }
+    if (fallback) return fallback;
     throw new Error('Gemini không đọc được: ' + last.slice(0, 200));
   }
 

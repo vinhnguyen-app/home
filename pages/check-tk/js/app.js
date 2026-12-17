@@ -114,8 +114,9 @@
   const IMG_RE = /\.(png|jpe?g|webp)$/i;
   async function readDoc(f, buf) {
     if (/\.pdf$/i.test(f.name) || IMG_RE.test(f.name)) {
+      let text = '';
       if (/\.pdf$/i.test(f.name)) {
-        const text = await pdfText(buf);
+        text = await pdfText(buf);
         if (text.replace(/\s/g, '').length >= 40) {
           const d = D.parsePdfText(text, f.name);
           // invoice / packing list PDF có chữ: cách đọc chữ chỉ lấy được ít thông tin, ưu tiên Gemini nếu có key
@@ -127,7 +128,8 @@
       const mime = /\.pdf$/i.test(f.name) ? 'application/pdf' : 'image/' + f.name.split('.').pop().toLowerCase().replace('jpg', 'jpeg');
       const ph = { kind: 'scan', label: 'Bản scan', fileName: f.name, note: cfgState.geminiKey ? 'Đang đọc bằng Gemini…' : 'Chưa có key Gemini để đọc bản scan (Admin cài ở trang Admin).' };
       if (cfgState.geminiKey) {
-        window.CheckTKGemini.readDoc(buf, mime, cfgState.geminiKey, isOversea() ? '' : 'vat')
+        // PDF có chữ: gửi phần chữ (nhanh); bản scan / ảnh: gửi nguyên file
+        window.CheckTKGemini.readDoc(buf, mime, cfgState.geminiKey, isOversea() ? '' : 'vat', text.replace(/\s/g, '').length >= 200 ? text : '')
           .then((j) => D.fromAI(j, f.name))
           .catch((e) => ({ kind: 'scan', label: 'Bản scan', fileName: f.name, note: e.message || String(e) }))
           .then((d) => { if (state.docs.includes(ph)) { state.docs[state.docs.indexOf(ph)] = d; renderDocs(); run(); } });

@@ -152,7 +152,7 @@
     const T = up(t);
     const get = (re) => { const m = re.exec(t); return m ? m[1].trim() : ''; };
     let doc;
-    if (/HÓA ĐƠN GIÁ TRỊ GIA TĂNG|HOÁ ĐƠN GIÁ TRỊ GIA TĂNG|VAT INVOICE|HÓA ĐƠN GTGT|HÓA ĐƠN ĐIỆN TỬ/.test(T)) {
+    if (/HÓA ĐƠN GIÁ TRỊ GIA TĂNG|HOÁ ĐƠN GIÁ TRỊ GIA TĂNG|VAT INVOICE|HÓA ĐƠN GTGT|HÓA ĐƠN ĐIỆN TỬ|HÓA ĐƠN BÁN HÀNG|HOÁ ĐƠN BÁN HÀNG/.test(T)) {
       // hóa đơn GTGT có chữ: chỉ đọc phần đầu (dòng hàng cần Gemini)
       doc = { kind: 'vat', label: 'Hóa đơn GTGT', lines: [], note: 'Đọc chữ trong PDF: chỉ lấy phần đầu, chưa có dòng hàng (cần key Gemini)' };
       doc.no = get(/Số\s*(?:\(No\.?\))?\s*[:]\s*(\d{1,8})/i);
@@ -235,6 +235,7 @@
         qty: n(l.qty), price: n(l.price), amount: n(l.amount),
       })).filter((l) => l.qty !== null || l.amount !== null),
     };
+    if (kind === 'vat' && /BAN/i.test(str(j.invoiceType))) doc.label = 'Hóa đơn bán hàng (Gemini)';
     if (kind === 'vat') Object.assign(doc, {
       sellerName: str(j.sellerName || '').trim(), sellerTax: str(j.sellerTaxCode || '').replace(/\D/g, ''),
       buyerName: str(j.buyerName || '').trim(), buyerTax: str(j.buyerTaxCode || '').replace(/\D/g, ''), buyerAddress: str(j.buyerAddress || '').trim(),
