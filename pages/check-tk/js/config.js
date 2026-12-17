@@ -42,6 +42,15 @@
       { key: 'ghiChu',    label: 'Ghi chú',           tkx: 'F64', tkn: 'G85' },
       { key: 'qlnb',      label: 'Số QLNB',           tkx: 'I66', tkn: 'K87' },
       // TKX: tìm nhãn ở cột D rồi lấy cột K cùng dòng (giống VBA)
+      // ---- Chỉ dùng ở tab Import - Oversea (only: 'oversea') ----
+      { key: 'vanDonFull', label: 'Số vận đơn',         tkx: '',    tkn: 'D31', only: 'oversea' },
+      { key: 'ngayDen',    label: 'Ngày hàng đến',      tkx: '',    tkn: 'U35', only: 'oversea' },
+      { key: 'incoterm',   label: 'Điều kiện giá',      tkx: '',    tkn: 'J45', tknFn: 'incotermTKN', only: 'oversea' },
+      { key: 'currency',   label: 'Mã tiền hóa đơn',    tkx: '',    tkn: 'J45', tknFn: 'currencyTKN', only: 'oversea' },
+      { key: 'freight',    label: 'Phí vận chuyển',     tkx: '',    tkn: 'L55', tknFn: 'num', only: 'oversea' },
+      { key: 'freightCur', label: 'Mã tiền phí VC',     tkx: '',    tkn: 'I55', tknFn: 'currencyTKN', only: 'oversea' },
+      { key: 'insurance',  label: 'Phí bảo hiểm',       tkx: '',    tkn: 'V56', tknFn: 'num', only: 'oversea' },
+      { key: 'tyGia',      label: 'Tỷ giá tính thuế',   tkx: '',    tkn: 'AB70', tknFn: 'num', only: 'oversea' },
       { key: 'dichBT',    label: 'Đích bảo thuế',     tkx: { findLabel: 'Địa điểm đích cho vận chuyển bảo thuế', inCol: 'D', takeCol: 'K' }, tkn: 'L132' },
     ],
 
@@ -123,6 +132,12 @@
       } },
       mes: { label: 'Quy đổi Code MES', cols: {
         mes: { name: 'CODEMES', col: 'B' }, npl: { name: 'MãNPL', col: 'C' }, type: { name: 'Loại hình', col: 'D' }, name: { name: 'Tên tiếng việt', col: 'E' },
+      } },
+      planImp: { label: 'Kế hoạch nhập (Oversea)', cols: {
+        transport: { name: 'Vận chuyển', col: 'B' }, eta: { name: 'ETA', col: 'C' }, tenNXK: { name: 'Tên NXK', col: 'D' },
+        bill: { name: 'Bill No', col: 'E' }, billDate: { name: 'Bill date', col: 'F' }, invoice: { name: 'Invoice No.', col: 'G' },
+        invDate: { name: 'Invoice date', col: 'H' }, term: { name: 'Term', col: 'I' }, carrier: { name: 'Đối tác vận tải', col: 'J' },
+        reqType: { name: 'Loại hình yêu cầu', col: 'K' }, note: { name: 'Note', col: 'N' },
       } },
       npl: { label: 'Danh mục NVL', cols: {
         code: { name: 'Mã', col: 'B' }, name: { name: 'Tên', col: 'C' }, unit: { name: 'Đơn vị tính', col: 'D' }, hs: { name: 'Mã HS', col: 'E' },

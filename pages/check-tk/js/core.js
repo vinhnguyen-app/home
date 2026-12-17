@@ -111,6 +111,9 @@
     ptvcTKN: (v) => mid(noSpace(v), 4, 1),
     soHDTKN: (v) => { const s = noSpace(v); return s.slice(2); },
     termTKN: (v) => mid(v, 5, 9).trim(),
+    // "A - EXW - USD - " → EXW / USD ; "A - VND - " → VND
+    incotermTKN: (v) => (str(v).split('-').map((x) => x.trim()).find((x) => /^[A-Z]{3}$/.test(x) && !/^(USD|EUR|JPY|CNY|KRW|VND|GBP|HKD|SGD|TWD|THB|AUD|CHF)$/.test(x)) || ''),
+    currencyTKN: (v) => (str(v).split('-').map((x) => x.trim()).find((x) => /^(USD|EUR|JPY|CNY|KRW|VND|GBP|HKD|SGD|TWD|THB|AUD|CHF|CAD|MYR|INR|IDR|PHP)$/.test(x)) || ''),
     diaChiTKX: (v, ws) => [v, cellText(ws, 'R33'), cellText(ws, 'F34'), cellText(ws, 'R34')]
       .map((x) => str(x).trim()).filter(Boolean).join(' '),
   };
@@ -292,7 +295,8 @@
   function buildSheetRef(data, cfg) {
     cfg = cfg || root.CHECKTK_CONFIG;
     const S = cfg.sheets;
-    const ref = { source: 'sheet', npl: {}, nplCount: 0, tracking: {}, trackingCount: 0, byInvoice: {}, mes: {}, mesCount: 0 };
+    const ref = { source: 'sheet', npl: {}, nplCount: 0, tracking: {}, trackingCount: 0, byInvoice: {}, mes: {}, mesCount: 0,
+      imp: { byBill: {}, byInvoice: {}, count: 0 } };
     const val = (row, i) => (i >= 0 && row[i] !== undefined ? str(row[i]).trim() : '');
     if (data.npl) {
       const { headerRow, idx } = locateCols(data.npl, S.npl);
@@ -326,7 +330,26 @@
         if (t.vatNo) (ref.byInvoice[invKey(t.vatNo)] = ref.byInvoice[invKey(t.vatNo)] || []).push(t);
       }
     }
+    if (data.planImp) {
+      const { headerRow, idx } = locateCols(data.planImp, S.planImp);
+      for (const row of data.planImp.slice(headerRow + 1)) {
+        const t = {};
+        for (const k of Object.keys(S.planImp.cols)) t[k] = val(row, idx[k]);
+        if (!t.bill && !t.invoice) continue;
+        if (t.bill) ref.imp.byBill[billKey(t.bill)] = t;
+        if (t.invoice) ref.imp.byInvoice[invKey(t.invoice)] = t;
+        ref.imp.count++;
+      }
+    }
     return ref;
+  }
+  const billKey = (s) => str(s).toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+  /** Tìm dòng kế hoạch nhập (Oversea): theo số vận đơn, rồi theo số hóa đơn. */
+  function findImpPlan(ref, hn) {
+    const imp = ref && ref.imp;
+    if (!imp || !imp.count) return null;
+    return imp.byBill[billKey(hn.vanDonFull)] || imp.byInvoice[invKey(hn.soHD)] || null;
   }
 
   /** Tìm dòng kế hoạch: theo số TKX, nếu chỉ có TKN thì theo số + ngày hóa đơn. */
@@ -504,6 +527,54 @@
     if (hasX && ![E.diaChi_TKN, ...E.diaChiTKX].some((a) => a && alnum(a) === alnum(hx.diaChi))) warn('diaChi', 'Địa chỉ trên TKX không khớp danh sách địa chỉ Seojin (so bỏ dấu câu)');
     (oversea ? ['maNXK', 'diaChi'] : ['ddNhan', 'ddXep', 'maNuoc', 'maNXK', 'diaChi', 'ptvc', 'plHD', 'plGia']).forEach(ok);
     if (oversea && str(E.tenNNK_TKN).trim()) ok('tenNXK');
+
+    // 8. Oversea: sheet kế hoạch nhập + chứng từ (invoice, packing, vận đơn, thông báo cước / debit)
+    const docs = (opts && opts.docs) || [];
+    const impPlan = oversea && hasN ? findImpPlan(ref, hn) : null;
+    if (oversea && hasN) {
+      const nameIn2 = (short, full) => { const w = words(short).filter((x) => !/^(CO|LTD|LIMITED|COMPANY|CORP|INC|THE)$/.test(x)); const have = new Set(words(full)); return !w.length || w.every((x) => have.has(x)); };
+      const same = (a, b) => str(a).trim().toUpperCase() === str(b).trim().toUpperCase();
+      const near = (a, b, tol) => a !== null && b !== null && a !== undefined && b !== undefined && Math.abs(a - b) <= tol;
+      // check: so 1 trường TKN với giá trị chứng từ; lệch → tô đỏ (hoặc vàng) kèm tên chứng từ
+      const checkVal = (k, val, src, eqFn, level) => {
+        if (val === undefined || val === null || str(val).trim() === '') return;
+        if (eqFn(hn[k], val)) ok(k);
+        else mark(k, 'tkn', `${src}: ${typeof val === 'number' ? fmtNum(val) : val}`, level);
+      };
+      if (ref && ref.imp && ref.imp.count && !impPlan) warn('vanDonFull', `Không tìm thấy vận đơn ${str(hn.vanDonFull)} / hóa đơn ${str(hn.soHD)} trong sheet kế hoạch nhập`);
+      if (impPlan) {
+        const P = 'Kế hoạch nhập';
+        checkVal('vanDonFull', impPlan.bill, P, (a, b) => billKey(a) === billKey(b));
+        checkVal('soHD', impPlan.invoice, P, (a, b) => invKey(a) === invKey(b));
+        checkVal('ngayHD', impPlan.invDate, P, same);
+        checkVal('incoterm', impPlan.term, P, same);
+        checkVal('loaiHinh', impPlan.reqType, P, same);
+        checkVal('ngayDen', impPlan.eta, P, same, 'warn');
+        if (impPlan.tenNXK && !nameIn2(impPlan.tenNXK, hn.tenNNK)) mark('tenNNK', 'tkn', `${P}: ${impPlan.tenNXK}`, 'warn');
+      }
+      for (const d of docs) {
+        const src = d.label;
+        if (d.kind === 'invoice') {
+          checkVal('soHD', d.no, src, (a, b) => invKey(a) === invKey(b));
+          checkVal('ngayHD', d.date, src, same);
+          checkVal('incoterm', d.term, src, same);
+          checkVal('currency', d.currency, src, same);
+          if (typeof d.total === 'number') checkVal('tongTriGia', d.total, src, (a, b) => near(a, b, 0.011));
+        } else if (d.kind === 'packing') {
+          if (typeof d.cartons === 'number') checkVal('kien', d.cartons, src, (a, b) => near(a, b, 0));
+          if (typeof d.gross === 'number') checkVal('trongLuong', d.gross, src, (a, b) => near(a, b, Math.max(0.05, b * 0.02)), 'warn');
+        } else if (d.kind === 'freight' || d.kind === 'bill' || d.kind === 'an') {
+          checkVal('vanDonFull', d.bill, src, (a, b) => billKey(a) === billKey(b));
+          if (typeof d.pieces === 'number') checkVal('kien', d.pieces, src, (a, b) => near(a, b, 0));
+          if (typeof d.gross === 'number') checkVal('trongLuong', d.gross, src, (a, b) => near(a, b, d.kind === 'bill' ? 0.001 : Math.max(0.1, b * 0.02)), d.kind === 'bill' ? 'error' : 'warn');
+          if (d.eta) checkVal('ngayDen', d.eta, src, same);
+          if (d.kind === 'freight' && typeof d.freight === 'number') {
+            if (d.currency && hn.freightCur && !same(d.currency, hn.freightCur)) mark('freightCur', 'tkn', `${src}: ${d.currency}`);
+            else checkVal('freight', d.freight, src, (a, b) => near(a, b, 1));
+          }
+        }
+      }
+    }
     if (str(E.ddLK_TKN).trim()) ok('ddLK');
     if (str(E.tenDDLK_TKN).trim()) ok('tenDDLK');
 
@@ -611,7 +682,35 @@
       });
     }
 
-    const header = cfg.header.map((f) => rows[f.key]);
+    // ================= Oversea: so từng dòng TKN với dòng invoice =================
+    const inv = docs.find((d) => d.kind === 'invoice' && d.lines && d.lines.length);
+    if (oversea && inv) {
+      const usedInv = new Set();
+      lines.forEach((l, i) => {
+        const b = N.lines[i];
+        if (!b) return;
+        const nameU = unsign(str(b.rawName)).toUpperCase();
+        let k = inv.lines.findIndex((x, j) => !usedInv.has(j) && x.pn && nameU.includes(unsign(x.pn).toUpperCase()));
+        if (k < 0 && inv.lines[i] && !usedInv.has(i)) k = i;
+        if (k < 0) { l.issues.push({ status: 'warn', msg: 'Không tìm thấy dòng tương ứng trên invoice' }); l.warn = true; return; }
+        usedInv.add(k);
+        const v = inv.lines[k];
+        l.inv = v;
+        const add = (st, msg) => { l.issues.push({ status: st, msg: 'Invoice: ' + msg }); if (st === 'error') l.ok = false; else l.warn = true; };
+        const close = (a, x, tol) => a !== null && a !== undefined && Math.abs(a - x) <= tol;
+        if (!close(b.qty1, v.qty, 1e-6) && !close(b.qty2, v.qty, 1e-6)) add('error', `số lượng ${fmtNum(v.qty)}, TKN ${fmtNum(b.qty1)}`);
+        if (!close(b.price, v.price, Math.max(1e-6, v.price * 1e-4))) add('error', `đơn giá ${fmtNum(v.price)}, TKN ${fmtNum(b.price)}`);
+        if (!close(b.value, v.amount, 0.011)) add('error', `trị giá ${fmtNum(v.amount)}, TKN ${fmtNum(b.value)}`);
+        if (v.npl && str(b.code).toUpperCase() !== v.npl.toUpperCase()) add('warn', `mã NVL ${v.npl}, TKN khai ${b.code || '(trống)'}`);
+        if (!l.mes && ref && ref.mesCount && v.pn) {
+          const m = findMes(ref, v.pn);
+          if (m) { l.mes = m; if (m.npl && str(b.code).toUpperCase() !== m.npl.toUpperCase()) { l.issues.push({ status: 'warn', msg: `Kiểm tra lại: code MES ${m.mes} theo sheet quy đổi là mã NPL ${m.npl}, TKN khai ${b.code || '(trống)'}` }); l.warn = true; } }
+        }
+      });
+      if (inv.lines.length !== N.lines.length) general.push({ status: 'error', msg: `Invoice có ${inv.lines.length} dòng hàng, TKN có ${N.lines.length} dòng` });
+    }
+
+    const header = cfg.header.filter((f) => !f.only || f.only === (oversea ? 'oversea' : 'domestic')).map((f) => rows[f.key]);
     const count = (s) => header.filter((r) => r.status === s).length
       + general.filter((g) => g.status === s).length
       + (s === 'error' ? lines.filter((l) => !l.ok).length : 0);
@@ -622,7 +721,7 @@
         warnings: count('warn') + lines.filter((l) => l.ok && l.warn).length,
         lineErrors: lines.filter((l) => !l.ok).length,
       },
-      track, hasX, hasN, single: !both && !oversea, mode: oversea ? 'oversea' : 'domestic',
+      track, impPlan, docs, hasX, hasN, single: !both && !oversea, mode: oversea ? 'oversea' : 'domestic',
     };
   }
 

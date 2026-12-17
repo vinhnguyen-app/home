@@ -11,7 +11,8 @@
   // sheet: dữ liệu Google Sheet (nạp từ bộ nhớ máy sau khi trang hiện, rồi đồng bộ nền)
   const MODE_KEY = 'checktk.mode';
   const state = { TKX: null, TKN: null, orig: { TKX: null, TKN: null }, sheet: null, sheetLinks: null, result: null,
-    mode: localStorage.getItem(MODE_KEY) === 'oversea' ? 'oversea' : 'domestic', saved: {} };
+    mode: localStorage.getItem(MODE_KEY) === 'oversea' ? 'oversea' : 'domestic', saved: {}, docs: [] };
+  const D = window.CheckTKDocs;
   const isOversea = () => state.mode === 'oversea';
   try { localStorage.removeItem('checktk.reference.v1'); } catch (e) { /* bỏ file tham chiếu .xlsb cũ */ }
   /** Tham chiếu dùng để kiểm tra: dữ liệu Google Sheet */
@@ -83,13 +84,74 @@
   const readBuf = (file) => new Promise((ok, fail) => {
     const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => fail(fr.error); fr.readAsArrayBuffer(file);
   });
+  // ---------- PDF (pdf.js nạp trễ, chỉ ở tab Oversea) ----------
+  const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
+  let pdfPromise = null;
+  function ensurePdf() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    if (!pdfPromise) {
+      pdfPromise = new Promise((ok, fail) => {
+        const sc = document.createElement('script');
+        sc.src = PDFJS + 'pdf.min.js'; sc.async = true;
+        sc.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'; ok(window.pdfjsLib); };
+        sc.onerror = () => { pdfPromise = null; fail(new Error('Không tải được thư viện đọc PDF, kiểm tra mạng rồi thử lại.')); };
+        document.head.appendChild(sc);
+      });
+    }
+    return pdfPromise;
+  }
+  async function pdfText(buf) {
+    const lib = await ensurePdf();
+    const pdf = await lib.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise; // bản sao: pdf.js chuyển buffer sang worker
+    let text = '';
+    for (let i = 1; i <= Math.min(pdf.numPages, 10); i++) {
+      const tc = await (await pdf.getPage(i)).getTextContent();
+      text += tc.items.map((it) => it.str + (it.hasEOL ? '\n' : ' ')).join('') + '\n';
+    }
+    return text;
+  }
+  /** Đọc 1 file chứng từ (tab Oversea): Excel invoice/packing hoặc PDF. */
+  const IMG_RE = /\.(png|jpe?g|webp)$/i;
+  async function readDoc(f, buf) {
+    if (/\.pdf$/i.test(f.name) || IMG_RE.test(f.name)) {
+      if (/\.pdf$/i.test(f.name)) {
+        const text = await pdfText(buf);
+        if (text.replace(/\s/g, '').length >= 40) {
+          const d = D.parsePdfText(text, f.name);
+          if (d.kind !== 'unknown' || !cfgState.geminiKey) return [d];
+        }
+      }
+      // bản scan / ảnh: đọc bằng Gemini ở chế độ nền, hiện dòng "đang đọc" trước
+      const mime = /\.pdf$/i.test(f.name) ? 'application/pdf' : 'image/' + f.name.split('.').pop().toLowerCase().replace('jpg', 'jpeg');
+      const ph = { kind: 'scan', label: 'Bản scan', fileName: f.name, note: cfgState.geminiKey ? 'Đang đọc bằng Gemini…' : 'Chưa có key Gemini để đọc bản scan (Admin cài ở trang Admin).' };
+      if (cfgState.geminiKey) {
+        window.CheckTKGemini.readDoc(buf, mime, cfgState.geminiKey)
+          .then((j) => D.fromAI(j, f.name))
+          .catch((e) => ({ kind: 'scan', label: 'Bản scan', fileName: f.name, note: e.message || String(e) }))
+          .then((d) => { if (state.docs.includes(ph)) { state.docs[state.docs.indexOf(ph)] = d; renderDocs(); run(); } });
+      }
+      return [ph];
+    }
+    const docs = D.parseDocWorkbook(XLSX.read(buf, { type: 'array' }), XLSX, f.name);
+    if (!docs.length) throw new Error(`"${f.name}" không nhận ra là tờ khai, invoice hay packing list.`);
+    return docs;
+  }
+
   async function addFiles(files) {
     setError('');
     if (!files.length) return;
     try { await ensureXLSX(); } catch (e) { setError(e.message); return; }
+    const errs = [];
     for (const f of files) {
       try {
-        const d = C.parseDeclaration(await readBuf(f), f.name, CFG);
+        const buf = await readBuf(f);
+        if (isOversea() && (/\.pdf$/i.test(f.name) || IMG_RE.test(f.name))) { addDocs(await readDoc(f, buf)); continue; }
+        let d;
+        try { d = C.parseDeclaration(buf, f.name, CFG); }
+        catch (e) {
+          if (isOversea() && /không nhận ra là tờ khai/.test(e.message)) { addDocs(await readDoc(f, buf)); continue; }
+          throw e;
+        }
         if (isOversea() && d.type === 'TKX') throw new Error(`"${f.name}" là tờ khai xuất. Tab Import - Oversea chỉ kiểm tra tờ khai nhập; tờ khai xuất mở ở tab Import - Domestics.`);
         state[d.type] = d;
         state.orig[d.type] = clone(d);
@@ -97,10 +159,54 @@
         slot.classList.add('filled');
         slot.querySelector('.fname').textContent = f.name;
         slot.title = `${f.name} · ${d.lines.length} dòng hàng`;
-      } catch (e) { setError(e.message || String(e)); }
+      } catch (e) { errs.push(e.message || String(e)); }
     }
+    setError(errs.join(' · '));
+    renderDocs();
     run();
   }
+  /** Thêm chứng từ; cùng file (cùng tên) thì thay bản cũ. */
+  function addDocs(list) {
+    for (const d of list) {
+      state.docs = state.docs.filter((x) => x.fileName !== d.fileName);
+      state.docs.push(d);
+    }
+  }
+  const fmtVal = (v) => (typeof v === 'number' ? C.fmtNum(v) : v === null || v === undefined || v === '' ? '—' : String(v));
+  function renderDocs() {
+    const box = $('docsBox'); if (!box) return;
+    const show = isOversea();
+    box.hidden = !show;
+    if (!show) return;
+    const slot = $('slotDocs');
+    slot.classList.toggle('filled', !!state.docs.length);
+    slot.querySelector('.fname').textContent = state.docs.length ? `${state.docs.length} chứng từ` : 'chưa có';
+    $('docsList').innerHTML = state.docs.length ? state.docs.map((d, i) => `<tr class="${d.kind === 'scan' || d.kind === 'unknown' ? 'warn' : ''}">
+        <td><b>${esc(d.label)}</b></td><td class="dfile" title="${esc(d.fileName)}">${esc(d.fileName)}</td>
+        <td>${(D.FIELDS[d.kind] || []).map(([lb, k]) => `<span class="dfield">${esc(lb)}: <b class="ded" contenteditable="plaintext-only" spellcheck="false" data-di="${i}" data-dk="${k}" title="Bấm để sửa nếu đọc sai">${esc(fmtVal(d[k]))}</b></span>`).join('')}${d.lines && d.lines.length ? `<span class="dfield">Số dòng hàng: <b>${d.lines.length}</b></span>` : ''}${d.note ? `<span class="dfield">${esc(d.note)}</span>` : ''}</td>
+        <td><button class="x-btn" data-doc="${i}" title="Bỏ chứng từ này">×</button></td></tr>`).join('')
+      : '<tr><td colspan="4" class="muted">Kéo thả invoice, packing list (Excel), vận đơn, thông báo cước, debit (PDF) cùng với tờ khai nhập.</td></tr>';
+  }
+  // sửa số liệu chứng từ (khi đọc sai) → đối chiếu lại
+  document.addEventListener('focusout', (e) => {
+    const el = e.target;
+    if (!el.dataset || el.dataset.di === undefined) return;
+    const d = state.docs[+el.dataset.di]; if (!d) return;
+    const k = el.dataset.dk, f = (D.FIELDS[d.kind] || []).find((x) => x[1] === k);
+    let v = el.textContent.trim(); if (v === '—') v = '';
+    if (f && f[2]) v = v ? (parseInput(v) ?? D.toNum(v)) : null;
+    else if (k === 'date' || k === 'eta') v = D.toDate(v) || v;
+    if (JSON.stringify(v) === JSON.stringify(d[k] ?? (f && f[2] ? null : ''))) return;
+    d[k] = v; d.edited = true;
+    renderDocs(); run();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.di !== undefined) { e.preventDefault(); e.target.blur(); } });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-doc]');
+    if (!b) return;
+    state.docs.splice(+b.dataset.doc, 1);
+    renderDocs(); run();
+  });
   // ---------- Google Sheet ----------
   function loadSheet() { try { return JSON.parse(localStorage.getItem(SHEET_KEY)) || null; } catch (e) { return null; } }
   /** Link Google Sheet → URL gviz JSON (đọc được từ trình duyệt khi sheet chia sẻ công khai). */
@@ -160,11 +266,12 @@
   // ---------- đối chiếu ----------
   function run() {
     const ready = state.TKX || state.TKN;
+    if ($('docsBox')) $('docsBox').hidden = !isOversea() || (!ready && !state.docs.length);
     $('empty').hidden = !!ready;
     $('result').hidden = !ready;
     $('btnExport').disabled = !ready;
     if (!ready) { $('summary').innerHTML = ''; return; }
-    state.result = C.compare(state.TKX, state.TKN, CFG, activeRef(), { mode: state.mode });
+    state.result = C.compare(state.TKX, state.TKN, CFG, activeRef(), { mode: state.mode, docs: isOversea() ? state.docs : [] });
     render();
   }
 
@@ -176,7 +283,10 @@
     const r = state.result, s = r.summary, only = $('onlyIssues').checked;
     $('summary').innerHTML = (s.errors ? `<span class="pill err">${s.errors} lỗi</span>` : `<span class="pill ok">Không lỗi</span>`)
       + (s.warnings ? `<span class="pill warn">${s.warnings} cảnh báo</span>` : '');
-    $('general').innerHTML = (r.mode === 'oversea' ? '<li class="warn" style="background:#eef3ff;color:#2557d6">Import - Oversea: kiểm tra TKN với thông tin DN, danh mục NVL và quy đổi code MES</li>' : '')
+    const ip = r.impPlan;
+    $('general').innerHTML = (r.mode === 'oversea' ? (ip
+        ? `<li class="warn" style="background:#eef0f3;color:#3b4252">Kế hoạch nhập: ${esc(ip.transport)} · ${esc(ip.tenNXK)} · Bill ${esc(ip.bill)} · INV ${esc(ip.invoice)} ${esc(ip.invDate)} · ${esc(ip.term)} · ${esc(ip.carrier)} · loại hình yêu cầu ${esc(ip.reqType)}${ip.eta ? ' · ETA ' + esc(ip.eta) : ''}${ip.note ? ' · ' + esc(ip.note) : ''}</li>`
+        : `<li class="warn" style="background:#eef3ff;color:#2557d6">Import - Oversea: TKN được so với ${state.docs.length ? state.docs.length + ' chứng từ, ' : ''}thông tin DN, danh mục NVL và quy đổi code MES</li>`) : '')
       + r.general.map((g) => `<li class="${g.status}">${esc(g.msg)}</li>`).join('')
       + (r.single ? `<li class="warn" style="background:#eef3ff;color:#2557d6">Mới mở ${r.hasX ? 'TKX' : 'TKN'}: chỉ kiểm tra tờ khai này${r.track ? ' với kế hoạch' : ''}. Mở thêm ${r.hasX ? 'TKN' : 'TKX'} để đối chiếu hai bên.</li>` : '')
       + (r.track ? `<li class="warn" style="background:#eef0f3;color:#3b4252">${r.track.mst !== undefined && activeRef() && activeRef().source === 'sheet'
@@ -260,7 +370,7 @@
     if (!el.classList || !el.classList.contains('ed')) return;
     if (commitEdit(el)) {
       const next = e.relatedTarget && e.relatedTarget.classList && e.relatedTarget.classList.contains('ed') ? keyOf(e.relatedTarget) : null;
-      state.result = C.compare(state.TKX, state.TKN, CFG, activeRef(), { mode: state.mode });
+      state.result = C.compare(state.TKX, state.TKN, CFG, activeRef(), { mode: state.mode, docs: isOversea() ? state.docs : [] });
       render();
       refocus(next);
     }
@@ -308,7 +418,8 @@
   $('onlyIssues').addEventListener('change', () => state.result && render());
   $('btnExport').addEventListener('click', exportXlsx);
   $('btnReset').addEventListener('click', () => {
-    state.TKX = state.TKN = state.result = null; state.orig = { TKX: null, TKN: null };
+    state.TKX = state.TKN = state.result = null; state.orig = { TKX: null, TKN: null }; state.docs = [];
+    renderDocs();
     ['TKX', 'TKN'].forEach((t) => { const s = $('slot' + t); s.classList.remove('filled'); s.querySelector('.fname').textContent = 'chưa có'; });
     setError(''); run();
   });
@@ -363,6 +474,7 @@
   document.addEventListener('checktk-company', (e) => {
     const d = e.detail || {};
     cfgState.sys = d.system || null; cfgState.user = d.user || null; cfgState.username = d.username || '';
+    cfgState.geminiKey = d.geminiKey || '';
     if (d.source) cfgState.source = d.source;
     applyConfig();
     // Google Sheet đồng bộ nền, không chặn việc mở trang
@@ -414,14 +526,15 @@
   }
   function setMode(mode) {
     if (mode === state.mode && document.body.dataset.mode === mode) return;
-    state.saved[state.mode] = { TKX: state.TKX, TKN: state.TKN, orig: state.orig };
+    state.saved[state.mode] = { TKX: state.TKX, TKN: state.TKN, orig: state.orig, docs: state.docs };
     state.mode = mode;
     try { localStorage.setItem(MODE_KEY, mode); } catch (e) { /* bỏ qua */ }
-    const sv = state.saved[mode] || { TKX: null, TKN: null, orig: { TKX: null, TKN: null } };
-    state.TKX = sv.TKX; state.TKN = sv.TKN; state.orig = sv.orig; state.result = null;
+    const sv = state.saved[mode] || { TKX: null, TKN: null, orig: { TKX: null, TKN: null }, docs: [] };
+    state.TKX = sv.TKX; state.TKN = sv.TKN; state.orig = sv.orig; state.docs = sv.docs || []; state.result = null;
     document.body.dataset.mode = mode;
     document.querySelectorAll('.tabs [data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
     setSlot('TKX'); setSlot('TKN'); setError('');
+    renderDocs();
     run();
   }
   document.querySelectorAll('.tabs [data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
