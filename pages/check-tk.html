@@ -11,16 +11,28 @@
     Thông tin DN mặc định để kiểm tra lưu trên Firestore: settings/check-tk { company: { mst, tenDN, diaChiDN,
     maNuoc, maDDLuuKho, tenDDLuuKho, maDDDoHang, tenDDDoHang, dichBT }, sheets: { plan, mes, npl } }.
     sheets = link 3 Google Sheet (kế hoạch, quy đổi Code MES, Danhmuc-NVL), đọc qua gviz JSON (sheet phải chia sẻ công khai để xem).
-    Admin sửa ở trang Admin > Cài đặt hệ thống.
+    Admin sửa ở trang Admin > Cài đặt hệ thống. Mỗi user có thể ghi đè bằng cài đặt riêng: userSettings/<username> { checkTk: { company, sheets } }.
     guard.js kiểm tra đăng nhập (Admin xem được mọi ứng dụng) + thêm menu Home / Ứng dụng.
   -->
-  <link rel="stylesheet" href="check-tk/css/style.css?v=2">
+  <link rel="stylesheet" href="check-tk/css/style.css?v=3">
   <style>
     body { opacity: 0; transition: opacity .2s; } body.ready { opacity: 1; }
     .who { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); border-left: 1px solid var(--line); padding-left: 10px; }
     .who-name { font-weight: 600; color: var(--ink); cursor: pointer; }
     .tag.d { background: #12805c; }
-    .files .chip { max-width: 24%; } .tag.g { background: #0f9d58; }
+    .files .chip { max-width: 30%; } .tag.g { background: #0f9d58; }
+    .menu { position: relative; } .menu > summary { list-style: none; } .menu > summary::-webkit-details-marker { display: none; }
+    .menu-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 220px; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.12); padding: 4px; display: flex; flex-direction: column; }
+    .menu-list a { padding: 6px 10px; border-radius: 6px; color: var(--ink); text-decoration: none; white-space: nowrap; }
+    .menu-list a:hover { background: #f1f3f6; } .menu-empty { padding: 6px 10px; color: var(--muted); white-space: nowrap; }
+    #dlgSettings { border: 0; border-radius: 12px; padding: 0; width: min(760px, 94vw); box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+    #dlgSettings::backdrop { background: rgba(15,23,42,.35); }
+    #dlgSettings form { padding: 16px 18px; } #dlgSettings h3 { margin: 0 0 2px; font-size: 16px; } #dlgSettings h4 { margin: 14px 0 6px; font-size: 13px; }
+    #dlgSettings .hint { color: var(--muted); font-size: 12px; margin: 0 0 8px; }
+    .set-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+    .set-grid label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); } .set-grid label.wide { grid-column: 1 / -1; }
+    .set-grid input { font: inherit; color: var(--ink); padding: 6px 8px; border: 1px solid #cfd4dc; border-radius: 6px; }
+    .set-actions { display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 14px; } .set-actions .grow { flex: 1; color: var(--muted); font-size: 12px; }
   </style>
 </head>
 <body data-usercode="check-tk">
@@ -31,15 +43,15 @@
       <span class="chip" id="slotTKN" title="Tờ khai nhập"><b class="tag n">TKN</b><span class="fname">chưa có</span></span>
       <span class="chip" id="slotDN"><b class="tag d">DN</b><span class="fname">đang tải…</span></span>
       <span class="chip" id="slotSheet"><b class="tag g">Sheet</b><span class="fname">chưa đồng bộ</span></span>
-      <span class="chip" id="slotRef" title="File tham chiếu Vina - Check TK XNK.xlsb (NPL, NK TaiCho)"><b class="tag r">Tham chiếu</b><span class="fname">chưa nạp</span><button id="btnClearRef" class="x-btn" hidden title="Xóa tham chiếu">×</button></span>
     </div>
     <div class="summary" id="summary"></div>
     <div class="actions">
       <label class="btn">Chọn tờ khai<input id="fileInput" type="file" accept=".xls,.xlsx,.xlsm" multiple hidden></label>
       <button id="btnSync" class="btn ghost" title="Tải lại danh mục NVL, quy đổi Code MES và kế hoạch từ Google Sheet">⟳ Đồng bộ Sheet</button>
-      <label class="btn ghost">Nạp tham chiếu<input id="refInput" type="file" accept=".xlsb,.xlsx,.xlsm,.xls" hidden></label>
+      <details class="menu" id="sheetMenu"><summary class="btn ghost" title="Mở Google Sheet trong tab mới">Open Google Sheet ▾</summary><div class="menu-list" id="sheetMenuList"></div></details>
       <button id="btnExport" class="btn ghost" disabled>Xuất .xlsx</button>
       <button id="btnReset" class="btn ghost">Làm mới</button>
+      <button id="btnSettings" class="btn ghost" title="Thông tin DN và link Google Sheet riêng của bạn">⚙ Cài đặt</button>
       <div class="who" data-web-switcher><span class="who-name" data-user-name>…</span><button type="button" class="btn ghost small" data-logout>Đăng xuất</button></div>
     </div>
   </header>
@@ -52,8 +64,7 @@
         <strong>Kéo thả file tờ khai (TKX, TKN hoặc cả hai) vào bất kỳ đâu trên trang</strong>
         <span>hoặc bấm “Chọn tờ khai”. Mở 1 file là kiểm tra ngay; mở thêm file còn lại để đối chiếu hai bên. Trang tự nhận file nào là xuất, file nào là nhập. File chỉ đọc trên máy này.</span>
         <span>Danh mục NVL, quy đổi Code MES → mã NVL (kèm loại hình) và sheet kế hoạch được đồng bộ từ Google Sheet (ô <b>Sheet</b>).</span>
-        <span>Thông tin DN dùng để kiểm tra (MST, tên, địa chỉ, địa điểm lưu kho/dỡ hàng, đích bảo thuế…) do Admin cài ở trang Admin &gt; Cài đặt hệ thống. Rê chuột vào ô <b>DN</b> để xem.</span>
-        <span>Không có Google Sheet thì vẫn nạp được file <code>Vina - Check TK XNK.xlsb</code> như trước.</span>
+        <span>Thông tin DN dùng để kiểm tra (MST, tên, địa chỉ, địa điểm lưu kho/dỡ hàng, đích bảo thuế…) và link Google Sheet sửa được ở nút <b>⚙ Cài đặt</b> (riêng cho tài khoản của bạn). Rê chuột vào ô <b>DN</b> để xem giá trị đang dùng.</span>
       </label>
     </section>
 
@@ -79,25 +90,51 @@
     </section>
   </main>
 
-  <script src="check-tk/js/vendor/xlsx.full.min.js"></script>
-  <script src="check-tk/js/config.js?v=2"></script>
-  <script src="check-tk/js/core.js?v=2"></script>
-  <script src="check-tk/js/app.js?v=2"></script>
+  <dialog id="dlgSettings">
+    <form method="dialog">
+      <h3>Cài đặt Check TK của bạn</h3>
+      <p class="hint">Áp dụng riêng cho tài khoản <b id="setUser"></b>. Ô để trống thì dùng giá trị chung của hệ thống (hiện mờ trong ô).</p>
+      <h4>Thông tin Doanh nghiệp để kiểm tra</h4>
+      <div class="set-grid" id="setCompany"></div>
+      <h4>Link Google Sheet</h4>
+      <p class="hint">Dán link từng sheet (có <code>#gid=</code>). Sheet phải để chế độ “Bất kỳ ai có đường liên kết đều xem được”.</p>
+      <div class="set-grid" id="setSheets"></div>
+      <div class="set-actions">
+        <span class="grow" id="setMsg"></span>
+        <button class="btn ghost" id="btnSetReset" type="button">Dùng mặc định hệ thống</button>
+        <button class="btn ghost" id="btnSetCancel" type="button">Hủy</button>
+        <button class="btn" id="btnSetSave" type="submit">Lưu</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- SheetJS (thư viện đọc Excel) nạp trễ trong app.js khi cần, để trang mở nhanh -->
+  <script src="check-tk/js/config.js?v=3"></script>
+  <script src="check-tk/js/core.js?v=3"></script>
+  <script src="check-tk/js/app.js?v=3"></script>
   <script type="module">
-  // Nạp thông tin DN mặc định và link Google Sheet từ Firestore: settings/check-tk { company: {...}, sheets: { plan, mes, npl } }
-  import { db } from './membership.js';
-  import { doc, getDoc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
-  const send = (company, source, sheets) => document.dispatchEvent(new CustomEvent('checktk-company', { detail: { company, source, sheets } }));
-  try {
-    const snap = await getDoc(doc(db, 'settings', 'check-tk'));
-    const data = snap.exists() ? snap.data() : {};
-    const company = data.company || null;
-    if (company) send(company, 'Firestore', data.sheets);
-    else send(null, 'chưa có trên Firestore, dùng mặc định trong mã nguồn', data.sheets);
-  } catch (e) {
-    console.warn('Không đọc được settings/check-tk:', e);
-    send(null, 'không đọc được Firestore, dùng mặc định trong mã nguồn');
-  }
+  // Thông tin DN và link Google Sheet:
+  //  - chung của hệ thống: settings/check-tk { company, sheets } (Admin sửa ở trang Admin)
+  //  - riêng của từng user: userSettings/<username> { checkTk: { company, sheets } } (user sửa ở nút ⚙ Cài đặt)
+  import { db, getSession } from './membership.js';
+  import { doc, getDoc, setDoc, deleteField, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+  const username = String((getSession() || {}).username || '').toLowerCase();
+  const userRef = username ? doc(db, 'userSettings', username) : null;
+  window.checkTkCloud = {
+    async saveUser(data) {
+      if (!userRef) throw new Error('Chưa đăng nhập');
+      await setDoc(userRef, { checkTk: data ? data : deleteField(), updatedAt: serverTimestamp() }, { merge: true });
+    },
+  };
+  const read = (ref) => ref ? getDoc(ref).then((s) => (s.exists() ? s.data() : {})) : Promise.resolve({});
+  const [sys, usr] = await Promise.all([
+    read(doc(db, 'settings', 'check-tk')).catch((e) => { console.warn('Không đọc được settings/check-tk:', e); return null; }),
+    read(userRef).catch((e) => { console.warn('Không đọc được cài đặt riêng:', e); return {}; }),
+  ]);
+  document.dispatchEvent(new CustomEvent('checktk-company', { detail: {
+    system: sys, user: (usr && usr.checkTk) || null, username,
+    source: sys === null ? 'không đọc được Firestore, dùng mặc định trong mã nguồn' : sys.company ? 'mặc định hệ thống' : 'mặc định trong mã nguồn',
+  } }));
   </script>
   <script type="module" src="guard.js"></script>
 </body>

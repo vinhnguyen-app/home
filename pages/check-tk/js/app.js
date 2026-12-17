@@ -3,23 +3,33 @@
   const CFG = window.CHECKTK_CONFIG;
   const C = window.CheckTK;
   const $ = (id) => document.getElementById(id);
-  const REF_KEY = 'checktk.reference.v1';
+  const XLSX_SRC = new URL('vendor/xlsx.full.min.js', document.currentScript.src).href;
   const HEADER_NUM = new Set(['kien', 'trongLuong', 'tongTriGia']);
   const LINE_NUM = new Set(['qty1', 'qty2', 'price', 'value']);
 
   const SHEET_KEY = 'checktk.sheet.v1';
-  const state = { TKX: null, TKN: null, orig: { TKX: null, TKN: null }, ref: loadRef(), sheet: loadSheet(), sheetLinks: null, result: null };
-  /** Tham chiếu dùng để kiểm tra: Google Sheet (nếu đã đồng bộ) ưu tiên hơn file .xlsb */
-  function activeRef() {
-    const sh = state.sheet, x = state.ref;
-    if (!sh) return x;
-    if (!x) return sh;
-    return Object.assign({}, x, sh, {
-      npl: sh.nplCount ? sh.npl : x.npl, nplCount: sh.nplCount || x.nplCount,
-      tracking: sh.trackingCount ? sh.tracking : x.tracking, trackingCount: sh.trackingCount || x.trackingCount,
-      source: sh.trackingCount ? 'sheet' : 'xlsb',
-    });
+  // sheet: dữ liệu Google Sheet (nạp từ bộ nhớ máy sau khi trang hiện, rồi đồng bộ nền)
+  const state = { TKX: null, TKN: null, orig: { TKX: null, TKN: null }, sheet: null, sheetLinks: null, result: null };
+  try { localStorage.removeItem('checktk.reference.v1'); } catch (e) { /* bỏ file tham chiếu .xlsb cũ */ }
+  /** Tham chiếu dùng để kiểm tra: dữ liệu Google Sheet */
+  const activeRef = () => state.sheet;
+
+  /** Nạp SheetJS (880 KB) khi cần: đọc file tờ khai hoặc xuất Excel. */
+  let xlsxPromise = null;
+  function ensureXLSX() {
+    if (window.XLSX) return Promise.resolve(window.XLSX);
+    if (!xlsxPromise) {
+      xlsxPromise = new Promise((ok, fail) => {
+        const sc = document.createElement('script');
+        sc.src = XLSX_SRC; sc.async = true;
+        sc.onload = () => ok(window.XLSX);
+        sc.onerror = () => { xlsxPromise = null; fail(new Error('Không tải được thư viện đọc Excel, kiểm tra mạng rồi thử lại.')); };
+        document.head.appendChild(sc);
+      });
+    }
+    return xlsxPromise;
   }
+  const idle = (fn, ms) => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: ms || 2000 }) : setTimeout(fn, 300));
 
   // ---------- tiện ích ----------
   const esc = (s) => String(s === null || s === undefined ? '' : s)
@@ -66,24 +76,15 @@
     return `<span class="ed${edited}" contenteditable="plaintext-only" spellcheck="false" data-side="${side}" data-scope="${scope}" data-key="${key}" data-idx="${idx === undefined ? '' : idx}"${title}>${esc(fmt(value))}</span>`;
   }
 
-  // ---------- tham chiếu ----------
-  function loadRef() { try { return JSON.parse(localStorage.getItem(REF_KEY)) || null; } catch (e) { return null; } }
-  function renderRefSlot() {
-    const slot = $('slotRef'), r = state.ref;
-    slot.classList.toggle('filled', !!r);
-    slot.querySelector('.fname').textContent = r ? `${r.nplCount} NPL · ${r.trackingCount} TK` : 'chưa nạp';
-    slot.title = r ? `${r.fileName}: ${r.nplCount} mã NPL, ${r.trackingCount} tờ khai theo dõi` : 'File tham chiếu Vina - Check TK XNK.xlsb (NPL, NK TaiCho)';
-    $('btnClearRef').hidden = !r;
-  }
-
   // ---------- đọc file ----------
   const readBuf = (file) => new Promise((ok, fail) => {
     const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => fail(fr.error); fr.readAsArrayBuffer(file);
   });
   async function addFiles(files) {
     setError('');
+    if (!files.length) return;
+    try { await ensureXLSX(); } catch (e) { setError(e.message); return; }
     for (const f of files) {
-      if (/\.xlsb$/i.test(f.name)) { await loadReference(f); continue; }
       try {
         const d = C.parseDeclaration(await readBuf(f), f.name, CFG);
         state[d.type] = d;
@@ -96,19 +97,6 @@
     }
     run();
   }
-  async function loadReference(file) {
-    setError('');
-    try {
-      const ref = C.parseReference(await readBuf(file), CFG);
-      if (!ref.nplCount && !ref.trackingCount) throw new Error('File tham chiếu không có sheet NPL hoặc NK TaiCho.');
-      ref.fileName = file.name;
-      state.ref = ref;
-      try { localStorage.setItem(REF_KEY, JSON.stringify(ref)); } catch (e) { /* vẫn dùng trong phiên */ }
-      renderRefSlot();
-      run();
-    } catch (e) { setError(e.message || String(e)); }
-  }
-
   // ---------- Google Sheet ----------
   function loadSheet() { try { return JSON.parse(localStorage.getItem(SHEET_KEY)) || null; } catch (e) { return null; } }
   /** Link Google Sheet → URL gviz JSON (đọc được từ trình duyệt khi sheet chia sẻ công khai). */
@@ -126,13 +114,13 @@
     slot.querySelector('.fname').textContent = msg || (sh ? `${sh.nplCount} NVL · ${sh.mesCount} MES · ${sh.trackingCount} KH` : has ? 'chưa đồng bộ' : 'chưa cài link');
     slot.title = (sh ? `Đồng bộ lúc ${new Date(sh.syncedAt).toLocaleString('vi-VN')}\n${sh.nplCount} mã NVL (Danhmuc-NVL)\n${sh.mesCount} code MES (quy đổi)\n${sh.trackingCount} TK xuất (kế hoạch)` : 'Chưa đồng bộ Google Sheet')
       + (sh && sh.errors && sh.errors.length ? '\nLỗi: ' + sh.errors.join('; ') : '')
-      + (has ? '' : '\nAdmin cài link 3 sheet ở trang Admin > Cài đặt hệ thống.');
+      + (has ? '' : '\nBấm ⚙ Cài đặt để thêm link Google Sheet.');
     $('btnSync').disabled = !has;
   }
   async function syncSheets(silent) {
     const links = state.sheetLinks || {};
     const keys = Object.keys(CFG.sheets).filter((k) => links[k]);
-    if (!keys.length) { if (!silent) setError('Chưa có link Google Sheet. Admin cài ở trang Admin > Cài đặt hệ thống.'); renderSheetSlot(); return; }
+    if (!keys.length) { if (!silent) setError('Chưa có link Google Sheet. Bấm ⚙ Cài đặt để thêm.'); renderSheetSlot(); return; }
     renderSheetSlot('đang đồng bộ…');
     const data = {}, errors = [];
     await Promise.all(keys.map(async (k) => {
@@ -148,8 +136,15 @@
     }));
     let sh = null;
     try { sh = C.buildSheetRef(data, CFG); } catch (e) { errors.push(e.message || String(e)); }
+    // sheet nào lỗi thì giữ dữ liệu cũ của sheet đó (nếu cùng link)
+    const old = state.sheet;
+    if (sh && old && errors.length && JSON.stringify(old.links || {}) === JSON.stringify(links)) {
+      if (!data.npl && old.nplCount) { sh.npl = old.npl; sh.nplCount = old.nplCount; }
+      if (!data.mes && old.mesCount) { sh.mes = old.mes; sh.mesCount = old.mesCount; }
+      if (!data.plan && old.trackingCount) { sh.tracking = old.tracking; sh.trackingCount = old.trackingCount; sh.byInvoice = old.byInvoice; }
+    }
     if (sh) {
-      sh.syncedAt = Date.now(); sh.errors = errors;
+      sh.syncedAt = Date.now(); sh.errors = errors; sh.links = Object.assign({}, links);
       state.sheet = sh;
       try { localStorage.setItem(SHEET_KEY, JSON.stringify(sh)); } catch (e) { /* vẫn dùng trong phiên */ }
     }
@@ -273,7 +268,8 @@
   });
 
   // ---------- xuất Excel ----------
-  function exportXlsx() {
+  async function exportXlsx() {
+    try { await ensureXLSX(); } catch (e) { setError(e.message); return; }
     const r = state.result, wb = XLSX.utils.book_new();
     const stName = { ok: 'OK', error: 'LỖI', warn: 'Cảnh báo', info: '' };
     const head = [['Trường', 'TKX', 'TKN', 'Kết quả', 'Ghi chú']]
@@ -300,8 +296,6 @@
   window.addEventListener('drop', (e) => { e.preventDefault(); dragDepth = 0; $('dropHint').hidden = true; addFiles([...e.dataTransfer.files]); });
   $('drop').addEventListener('click', () => $('fileInput').click());
   $('fileInput').addEventListener('change', (e) => { addFiles([...e.target.files]); e.target.value = ''; });
-  $('refInput').addEventListener('change', (e) => { if (e.target.files[0]) loadReference(e.target.files[0]); e.target.value = ''; });
-  $('btnClearRef').addEventListener('click', () => { state.ref = null; localStorage.removeItem(REF_KEY); renderRefSlot(); run(); });
   $('onlyIssues').addEventListener('change', () => state.result && render());
   $('btnExport').addEventListener('click', exportXlsx);
   $('btnReset').addEventListener('click', () => {
@@ -317,29 +311,104 @@
     catch (err) { setError('Trình duyệt chặn copy: ' + err.message); }
   });
 
-  // ---------- thông tin DN mặc định (Firestore settings/check-tk, nạp ở pages/check-tk.html) ----------
-  function renderCompany(src) {
+  // ---------- thông tin DN và link sheet: hệ thống (settings/check-tk) + riêng user (userSettings/<user>.checkTk) ----------
+  // Nạp ở pages/check-tk.html, gửi sang qua sự kiện 'checktk-company'. Trường user để trống = dùng giá trị hệ thống.
+  const BASE_COMPANY = Object.assign({}, CFG.company);
+  const cfgState = { sys: null, user: null, username: '', source: 'mặc định trong mã nguồn' };
+  const filled = (v) => v !== undefined && v !== null && String(v).trim() !== '';
+  function effective() {
+    const sysC = Object.assign({}, BASE_COMPANY, (cfgState.sys && cfgState.sys.company) || {});
+    const usrC = (cfgState.user && cfgState.user.company) || {};
+    const company = {};
+    for (const f of CFG.companyFields) company[f.key] = filled(usrC[f.key]) ? String(usrC[f.key]).trim() : (sysC[f.key] || '');
+    const sysS = (cfgState.sys && cfgState.sys.sheets) || {}, usrS = (cfgState.user && cfgState.user.sheets) || {};
+    const sheets = {};
+    for (const k of Object.keys(CFG.sheets)) sheets[k] = filled(usrS[k]) ? String(usrS[k]).trim() : (sysS[k] || '');
+    return { company, sheets, sysC, sysS, usrC, usrS };
+  }
+  const hasUserValues = () => { const e = effective(); return Object.values(e.usrC).some(filled) || Object.values(e.usrS).some(filled); };
+
+  function renderCompany() {
     const slot = $('slotDN'); if (!slot) return;
     const c = CFG.company || {};
-    slot.querySelector('.fname').textContent = c.tenDN || c.mst || 'chưa có';
+    const own = hasUserValues();
+    slot.querySelector('.fname').textContent = (c.tenDN || c.mst || 'chưa có') + (own ? ' · riêng' : '');
     slot.classList.toggle('filled', !!(c.tenDN || c.mst));
-    slot.title = 'Thông tin DN dùng để kiểm tra' + (src ? ` (${src})` : '') + ':\n'
+    slot.title = 'Thông tin DN dùng để kiểm tra' + (own ? ' (có cài đặt riêng của bạn)' : ` (${cfgState.source})`) + ':\n'
       + CFG.companyFields.map((f) => `${f.label}: ${c[f.key] || '(trống, không kiểm tra)'}`).join('\n')
-      + '\nAdmin sửa ở trang Admin > Cài đặt hệ thống.';
+      + '\nBấm ⚙ Cài đặt để sửa thông tin riêng của bạn.';
   }
-  document.addEventListener('checktk-company', (e) => {
-    CFG.applyCompany(e.detail && e.detail.company);
-    renderCompany(e.detail && e.detail.source);
-    state.sheetLinks = (e.detail && e.detail.sheets) || {};
-    renderSheetSlot();
+  function renderSheetMenu() {
+    const links = state.sheetLinks || {};
+    const items = Object.keys(CFG.sheets).filter((k) => links[k]);
+    $('sheetMenuList').innerHTML = items.length
+      ? items.map((k) => `<a href="${esc(links[k])}" target="_blank" rel="noopener">${esc(CFG.sheets[k].label)}</a>`).join('')
+      : '<span class="menu-empty">Chưa có link. Bấm ⚙ Cài đặt để thêm.</span>';
+  }
+  function applyConfig() {
+    const e = effective();
+    CFG.applyCompany(e.company);
+    const before = JSON.stringify(state.sheetLinks || {});
+    state.sheetLinks = e.sheets;
+    renderCompany(); renderSheetSlot(); renderSheetMenu();
     run();
-    // tự đồng bộ khi mở trang nếu dữ liệu cũ hơn 30 phút
-    if (!state.sheet || Date.now() - (state.sheet.syncedAt || 0) > 30 * 60 * 1000) syncSheets(true);
+    return before !== JSON.stringify(e.sheets);
+  }
+  /** Dữ liệu sheet đã lưu trên máy còn dùng được không (cùng link, chưa quá 30 phút) */
+  const sheetFresh = () => state.sheet && JSON.stringify(state.sheet.links || {}) === JSON.stringify(state.sheetLinks || {})
+    && Date.now() - (state.sheet.syncedAt || 0) < 30 * 60 * 1000;
+
+  document.addEventListener('checktk-company', (e) => {
+    const d = e.detail || {};
+    cfgState.sys = d.system || null; cfgState.user = d.user || null; cfgState.username = d.username || '';
+    if (d.source) cfgState.source = d.source;
+    applyConfig();
+    // Google Sheet đồng bộ nền, không chặn việc mở trang
+    idle(() => { if (!sheetFresh()) syncSheets(true); }, 1500);
   });
   $('btnSync').addEventListener('click', () => syncSheets(false));
+  document.addEventListener('click', (e) => { const m = $('sheetMenu'); if (m.open && !m.contains(e.target)) m.open = false; });
 
-  renderRefSlot();
-  renderSheetSlot();
-  renderCompany('mặc định trong mã nguồn');
-  run();
+  // ---------- Cài đặt riêng của user ----------
+  function openSettings() {
+    const e = effective(), dlg = $('dlgSettings');
+    $('setUser').textContent = cfgState.username || '(chưa đăng nhập)';
+    const field = (id, label, val, ph, wide) => `<label class="${wide ? 'wide' : ''}"><span>${esc(label)}</span>
+      <input id="${id}" value="${esc(val || '')}" placeholder="${esc(ph || 'trống: không kiểm tra')}" spellcheck="false"></label>`;
+    $('setCompany').innerHTML = CFG.companyFields.map((f) => field('setC_' + f.key, f.label, e.usrC[f.key], e.sysC[f.key] ? 'Hệ thống: ' + e.sysC[f.key] : '', f.key === 'diaChiDN' || f.key === 'tenDN')).join('');
+    $('setSheets').innerHTML = Object.keys(CFG.sheets).map((k) => field('setS_' + k, CFG.sheets[k].label, e.usrS[k], e.sysS[k] ? 'Hệ thống: ' + e.sysS[k] : 'https://docs.google.com/spreadsheets/d/…#gid=…', true)).join('');
+    $('setMsg').textContent = '';
+    $('btnSetReset').disabled = !hasUserValues();
+    dlg.showModal();
+  }
+  async function saveSettings(reset) {
+    const cloud = window.checkTkCloud;
+    if (!cloud || !cfgState.username) { $('setMsg').textContent = 'Chưa kết nối được máy chủ, thử lại sau.'; return; }
+    let data = null;
+    if (!reset) {
+      data = { company: {}, sheets: {} };
+      for (const f of CFG.companyFields) data.company[f.key] = $('setC_' + f.key).value.trim();
+      for (const k of Object.keys(CFG.sheets)) data.sheets[k] = $('setS_' + k).value.trim();
+    }
+    $('setMsg').textContent = 'Đang lưu…';
+    try {
+      await cloud.saveUser(data);
+      cfgState.user = data;
+      $('dlgSettings').close();
+      if (applyConfig()) syncSheets(false);
+    } catch (err) { $('setMsg').textContent = 'Lỗi khi lưu: ' + (err.message || err); }
+  }
+  $('btnSettings').addEventListener('click', openSettings);
+  $('btnSetSave').addEventListener('click', (e) => { e.preventDefault(); saveSettings(false); });
+  $('btnSetReset').addEventListener('click', (e) => { e.preventDefault(); if (confirm('Xóa cài đặt riêng và dùng lại thông tin mặc định của hệ thống?')) saveSettings(true); });
+  $('btnSetCancel').addEventListener('click', (e) => { e.preventDefault(); $('dlgSettings').close(); });
+
+  // ---------- khởi động: hiện trang trước, dữ liệu nặng nạp sau ----------
+  applyConfig();
+  idle(() => {
+    const cached = loadSheet();
+    if (cached && !state.sheet) { state.sheet = cached; renderSheetSlot(); run(); }
+  }, 500);
+  // tải sẵn thư viện đọc Excel khi rảnh, để lúc kéo file vào không phải chờ
+  idle(() => ensureXLSX().catch(() => {}), 4000);
 })();

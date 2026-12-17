@@ -6,7 +6,10 @@
  * và công thức / định dạng có điều kiện của sheet "Check TKX-N".
  */
 (function (root) {
-  const XLSX = root.XLSX || (typeof require !== 'undefined' ? require('xlsx') : null);
+  // SheetJS nạp trễ (chỉ cần khi đọc file tờ khai) để trang mở nhanh: lấy lúc gọi, không lấy lúc nạp file này
+  const XL = () => root.XLSX || (typeof require !== 'undefined' ? require('xlsx') : null);
+  /** "A" → 0, "AB" → 27 (không cần SheetJS) */
+  const decodeCol = (c) => [...String(c).toUpperCase()].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
 
   // ================= Tiện ích chuỗi / số =================
   const str = (v) => (v === undefined || v === null ? '' : String(v));
@@ -79,16 +82,16 @@
     if (c.t === 'n' && Number.isInteger(c.v) && Math.abs(c.v) >= 1e10) return String(c.v); // số TK dài
     return c.w !== undefined ? String(c.w) : String(c.v);
   }
-  const colIdx = (col) => XLSX.utils.decode_col(col.toUpperCase());
+  const colIdx = (col) => XL().utils.decode_col(col.toUpperCase());
 
   /** Tìm dòng đầu tiên (theo thứ tự dòng) có ô trong các cột chứa text. Trả về số dòng 0-based hoặc -1. */
   function findRow(ws, text, cols, fromRow) {
-    const range = XLSX.utils.decode_range(ws['!ref'] || 'A1');
+    const range = XL().utils.decode_range(ws['!ref'] || 'A1');
     const cs = cols.map(colIdx);
     const needle = norm(text);
     for (let r = fromRow || range.s.r; r <= range.e.r; r++) {
       for (const c of cs) {
-        const cell = ws[XLSX.utils.encode_cell({ r, c })];
+        const cell = ws[XL().utils.encode_cell({ r, c })];
         if (cell && norm(cell.w !== undefined ? cell.w : cell.v).includes(needle)) return r;
       }
     }
@@ -209,7 +212,7 @@
   /** Đọc một workbook tờ khai (ArrayBuffer / Uint8Array) */
   function parseDeclaration(data, fileName, cfg) {
     cfg = cfg || root.CHECKTK_CONFIG;
-    const wb = XLSX.read(data, { type: data instanceof ArrayBuffer ? 'array' : 'buffer', cellDates: false });
+    const wb = XL().read(data, { type: data instanceof ArrayBuffer ? 'array' : 'buffer', cellDates: false });
     const ws = wb.Sheets[wb.SheetNames[0]];
     const type = detectType(ws);
     if (!type) throw new Error(`File "${fileName}" không nhận ra là tờ khai xuất hay nhập (ô C1 không có <EXP>/<IMP>).`);
@@ -222,12 +225,12 @@
   // ================= Dữ liệu tham chiếu =================
   function parseReference(data, cfg) {
     cfg = cfg || root.CHECKTK_CONFIG;
-    const wb = XLSX.read(data, { type: data instanceof ArrayBuffer ? 'array' : 'buffer' });
+    const wb = XL().read(data, { type: data instanceof ArrayBuffer ? 'array' : 'buffer' });
     const ref = { npl: {}, tracking: {}, nplCount: 0, trackingCount: 0 };
     const n = cfg.reference.npl;
     const wsN = wb.Sheets[n.sheet];
     if (wsN) {
-      const range = XLSX.utils.decode_range(wsN['!ref']);
+      const range = XL().utils.decode_range(wsN['!ref']);
       for (let r = n.headerRow; r <= range.e.r; r++) {
         const code = at(wsN, n.code, r).trim();
         if (!code) continue;
@@ -238,7 +241,7 @@
     const t = cfg.reference.tracking;
     const wsT = wb.Sheets[t.sheet];
     if (wsT) {
-      const range = XLSX.utils.decode_range(wsT['!ref']);
+      const range = XL().utils.decode_range(wsT['!ref']);
       for (let r = 1; r <= range.e.r; r++) {
         const stk = at(wsT, t.stk, r).trim();
         if (!/^\d{11,12}$/.test(stk)) continue;
@@ -280,7 +283,7 @@
     const keys = rows[best].map(headKey), idx = {};
     for (const [k, c] of need) {
       const i = keys.indexOf(headKey(c.name));
-      idx[k] = i >= 0 ? i : c.col ? XLSX.utils.decode_col(c.col) : -1;
+      idx[k] = i >= 0 ? i : c.col ? decodeCol(c.col) : -1;
     }
     return { headerRow: best, idx };
   }
@@ -582,10 +585,10 @@
         l.mes = m;
         if (!m) return;
         const add = (st, msg) => { l.issues.push({ status: st, msg }); if (st === 'error') l.ok = false; else if (st === 'warn') l.warn = true; };
-        if (b && m.npl && str(b.code).toUpperCase() !== m.npl.toUpperCase()) add('error', `Code MES ${m.mes} → mã NPL ${m.npl}, TKN khai ${b.code || '(trống)'}`);
+        if (b && m.npl && str(b.code).toUpperCase() !== m.npl.toUpperCase()) add('warn', `Kiểm tra lại: code MES ${m.mes} theo sheet quy đổi là mã NPL ${m.npl}, TKN khai ${b.code || '(trống)'}`);
         if (!b && m.npl && hasX) add('info', `Code MES ${m.mes} → mã NPL ${m.npl}`);
         const types = str(m.type).toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
-        if (lhN && types.length && !types.includes(lhN)) add('error', `Code MES ${m.mes} chỉ dùng loại hình ${m.type}, TKN là ${lhN}`);
+        if (lhN && types.length && !types.includes(lhN)) add('warn', `Kiểm tra lại: code MES ${m.mes} theo sheet quy đổi dùng loại hình ${m.type}, TKN là ${lhN}`);
       });
     }
 
