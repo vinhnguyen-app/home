@@ -50,7 +50,6 @@
       { key: 'freight',    label: 'Phí vận chuyển',     tkx: '',    tkn: 'L55', tknFn: 'num', only: 'oversea' },
       { key: 'freightCur', label: 'Mã tiền phí VC',     tkx: '',    tkn: 'I55', tknFn: 'currencyTKN', only: 'oversea' },
       { key: 'insurance',  label: 'Phí bảo hiểm',       tkx: '',    tkn: 'V56', tknFn: 'num', only: 'oversea' },
-      { key: 'tyGia',      label: 'Tỷ giá tính thuế',   tkx: '',    tkn: 'AB70', tknFn: 'num', only: 'oversea' },
       { key: 'dichBT',    label: 'Đích bảo thuế',     tkx: { findLabel: 'Địa điểm đích cho vận chuyển bảo thuế', inCol: 'D', takeCol: 'K' }, tkn: 'L132' },
     ],
 

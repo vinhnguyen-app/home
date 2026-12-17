@@ -66,6 +66,11 @@
       const m = /\((USD|EUR|JPY|CNY|RMB|KRW|VND|GBP|HKD|SGD)\)/.exec(t);
       if (!doc.currency && m) doc.currency = m[1] === 'RMB' ? 'CNY' : m[1];
     }
+    // Cảng xếp hàng: ô ngay dưới nhãn "Port of loading"; PTTT: ô dưới/bên phải nhãn "Payment", hoặc ô dạng T/T, TT60, L/C...
+    const below = (re) => { const at = findCell(grid, re); if (!at) return ''; for (let r = at.r + 1; r <= at.r + 2 && r < grid.length; r++) { const v = str((grid[r] || [])[at.c]).trim(); if (v) return v; } const right = str((grid[at.r] || [])[at.c + 1]).trim(); return right; };
+    doc.pol = below(/PORT\s*OF\s*LOADING|LOADING\s*PORT|^\s*\d*[,.]?\s*FROM\s*$/i);
+    doc.payment = below(/TERMS?\s*OF\s*PAYMENT|PAYMENT\s*TERMS?|^\s*PAYMENT\s*:?\s*$/i);
+    if (!doc.payment) for (const row of grid) for (const c of row || []) { const t = str(c).trim(); if (!doc.payment && /^(T\/?T|TTR|L\/?C|D\/?A|D\/?P|CAD|FOC)\s*\d{0,3}(\s*DAYS?)?$/i.test(t)) doc.payment = t; }
     const head = findCell(grid, /^\s*Q'?\s*TY\s*$|QUANTITY/i, 0);
     const pnHead = findCell(grid, /^\s*(P\/N|PART\s*NO|ITEM\s*CODE|MODEL)\s*$/i, head ? Math.max(0, head.r - 5) : 0);
     let r = head ? head.r + 1 : 0;
@@ -161,11 +166,17 @@
       doc.pieces = toNum(get(/(?:No\.?\s*of\s*(?:pieces|packages|pkgs)|Packages?|Pieces|Quantity)\s*[:]?\s*([\d.,]+)/i));
       doc.gross = toNum(get(/Gross\s*Weight\s*[:]?\s*([\d.,]+)/i));
       doc.eta = toDate(get(/(?:ETA|Arrival\s*date|Ngày\s*đến)\s*[:]?\s*([0-9A-Za-z/ -]{6,12})/i));
+      doc.whCode = get(/(?:Mã\s*kho|Warehouse\s*code|Mã\s*địa\s*điểm\s*lưu\s*kho)\s*[:]?\s*([A-Z0-9]{5,10})/i);
+      doc.whName = get(/(?:Kho\s*hàng|Warehouse|Địa\s*điểm\s*lưu\s*kho|Place\s*of\s*delivery)\s*[:]?\s*([^\n]{3,60})/i);
+      doc.pol = get(/(?:Port\s*of\s*loading|POL|Cảng\s*xếp\s*hàng|Airport\s*of\s*departure)\s*[:]?\s*([^\n]{3,40})/i);
+      doc.vessel = get(/(?:Vessel|Flight|Voyage|Tên\s*tàu|Chuyến\s*bay)[^:\n]{0,15}[:]\s*([^\n]{2,40})/i);
     } else if (/WAYBILL|AIR WAYBILL|BILL OF LADING/.test(T)) {
       doc = { kind: 'bill', label: 'Vận đơn' };
       doc.bill = digits(get(/WAYBILL\s*(?:No\.?)?\s*([\d ]{10,14})/i)) || get(/B\/L\s*No\.?\s*[:]?\s*([A-Z0-9-]{6,})/i);
       doc.pieces = toNum(get(/Pieces\s*[:]?\s*(\d+)/i));
       doc.gross = toNum(get(/([\d.,]+)\s*kg/i));
+      doc.pol = get(/(?:Port\s*of\s*loading|Airport\s*of\s*departure)\s*[:]?\s*([^\n]{3,40})/i);
+      doc.vessel = get(/(?:Vessel|Flight)[^:\n]{0,15}[:]\s*([^\n]{2,40})/i);
     } else if (/COMMERCIAL INVOICE|PROFORMA INVOICE|\bINVOICE\b/.test(T)) {
       doc = { kind: 'invoice', label: 'Commercial invoice (PDF)', lines: [], note: 'Chỉ đọc được số HĐ và điều kiện giá' };
       doc.no = get(/INVOICE\s*(?:No\.?)?\s*[:#]?\s*([A-Z0-9][A-Z0-9-/]{4,})/i);
@@ -179,11 +190,11 @@
 
   /** Trường hiển thị và sửa được theo loại chứng từ: [nhãn, khóa, là số?] */
   const FIELDS = {
-    invoice: [['Số', 'no'], ['Ngày', 'date'], ['Điều kiện giá', 'term'], ['Mã tiền', 'currency'], ['Tổng trị giá', 'total', 1]],
+    invoice: [['Số', 'no'], ['Ngày', 'date'], ['Điều kiện giá', 'term'], ['Mã tiền', 'currency'], ['Tổng trị giá', 'total', 1], ['Cảng xếp hàng', 'pol'], ['Thanh toán', 'payment']],
     packing: [['Số', 'no'], ['Ngày', 'date'], ['Số kiện', 'cartons', 1], ['Net (kg)', 'net', 1], ['Gross (kg)', 'gross', 1]],
     freight: [['Số vận đơn', 'bill'], ['Số kiện', 'pieces', 1], ['Gross (kg)', 'gross', 1], ['Cước chưa VAT', 'freight', 1], ['Mã tiền', 'currency']],
-    an: [['Số vận đơn', 'bill'], ['Số kiện', 'pieces', 1], ['Gross (kg)', 'gross', 1], ['Ngày đến', 'eta']],
-    bill: [['Số vận đơn', 'bill'], ['Số kiện', 'pieces', 1], ['Gross (kg)', 'gross', 1]],
+    an: [['Số vận đơn', 'bill'], ['Số kiện', 'pieces', 1], ['Gross (kg)', 'gross', 1], ['Ngày đến', 'eta'], ['Mã kho', 'whCode'], ['Tên kho', 'whName'], ['Cảng xếp hàng', 'pol'], ['Phương tiện', 'vessel']],
+    bill: [['Số vận đơn', 'bill'], ['Số kiện', 'pieces', 1], ['Gross (kg)', 'gross', 1], ['Cảng xếp hàng', 'pol'], ['Phương tiện', 'vessel']],
   };
 
   /** Chuẩn hóa kết quả Gemini (JSON) thành chứng từ. */
@@ -197,6 +208,9 @@
       term: str(j.term || '').trim().toUpperCase(), currency: str(j.currency || '').trim().toUpperCase(),
       total: n(j.total), bill: str(j.bill || '').replace(/\s/g, ''), pieces: n(j.pieces), gross: n(j.grossWeight),
       net: n(j.netWeight), cartons: n(j.pieces), eta: toDate(j.eta || ''), freight: n(j.freight),
+      pol: str(j.portOfLoading || '').trim().toUpperCase(), vessel: str(j.vessel || '').trim().toUpperCase(),
+      whCode: str(j.warehouseCode || '').trim().toUpperCase(), whName: str(j.warehouseName || '').trim().toUpperCase(),
+      payment: str(j.paymentTerm || '').trim().toUpperCase(),
       lines: (Array.isArray(j.lines) ? j.lines : []).map((l, i) => ({
         stt: i + 1, pn: str(l.pn).trim(), hs: str(l.hs).trim(), npl: str(l.npl || '').trim(), desc: str(l.desc).trim(),
         qty: n(l.qty), price: n(l.price), amount: n(l.amount),

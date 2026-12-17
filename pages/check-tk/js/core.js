@@ -490,7 +490,7 @@
     }
 
     // 6. Đích bảo thuế (để trống trong thông tin DN = chỉ so TKX với TKN)
-    if (oversea) { /* không áp dụng */ } else if (!both) {
+    if (!both) {
       const [sd, h] = hasX ? ['TKX', hx] : ['TKN', hn];
       if (hasN && str(hn.dichBT).trim() === '') warn('dichBT', 'TKN chưa có đích bảo thuế (bản nháp)');
       else if (str(E.dichBT).trim() && !eq(h.dichBT, E.dichBT)) err('dichBT', `Đích bảo thuế ${sd} phải là ${E.dichBT}`);
@@ -521,7 +521,7 @@
     fixed('maNXK', E.maNNK_TKN, 'tkn');
     if (str(E.tenNNK_TKN).trim() && !eq(hn.tenNXK, E.tenNNK_TKN)) mark('tenNXK', 'tkn', `Phải là "${E.tenNNK_TKN}"`);
     if (!oversea) fixed('tenDDNhan', E.tenDDNhan_TKN, 'tkn');
-    fixed('ddLK', E.ddLK_TKN, 'tkn'); fixed('tenDDLK', E.tenDDLK_TKN, 'tkn');
+    if (!oversea) { fixed('ddLK', E.ddLK_TKN, 'tkn'); fixed('tenDDLK', E.tenDDLK_TKN, 'tkn'); } // Oversea: lấy theo AN
     if (str(E.diaChi_TKN).trim() && alnum(hn.diaChi) !== alnum(E.diaChi_TKN)) mark('diaChi', 'tkn', 'Không đúng địa chỉ DN nhập khẩu');
     }
     if (hasX && ![E.diaChi_TKN, ...E.diaChiTKX].some((a) => a && alnum(a) === alnum(hx.diaChi))) warn('diaChi', 'Địa chỉ trên TKX không khớp danh sách địa chỉ Seojin (so bỏ dấu câu)');
@@ -547,6 +547,35 @@
       const colOf = (d) => (d.kind === 'invoice' || d.kind === 'packing' ? 'invoice' : d.kind === 'bill' ? 'bill' : d.kind === 'freight' ? 'debit' : d.kind === 'an' ? 'an' : null);
       const num = (v) => (typeof v === 'number' ? v : null);
       const gw = (d) => (d.kind === 'bill' ? 0.001 : null); // vận đơn: trọng lượng phải đúng; chứng từ khác: lệch nhỏ chỉ cảnh báo
+      const an2 = (s) => unsign(str(s)).toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const sameCode = (a, b) => an2(a) === an2(b);
+      const isLocode = (s) => /^[A-Z]{2}[A-Z0-9]{3}$/.test(str(s).trim().toUpperCase());
+      // tên địa điểm: các từ của bên ngắn hơn nằm trong bên dài hơn (bỏ dấu, bỏ CHINA/VIETNAM...)
+      const looseName = (a, b) => {
+        const w = (s) => words(unsign(str(s))).filter((x) => !/^(CHINA|CN|VIETNAM|VIET|NAM|VN|KOREA|PORT|AIRPORT|CITY|THE|OF)$/.test(x));
+        const [p, q] = [w(a), w(b)]; if (!p.length || !q.length) return true;
+        const [s1, s2] = p.length <= q.length ? [p, new Set(q)] : [q, new Set(p)];
+        return s1.every((x) => s2.has(x)) || an2(a).includes(an2(b)) || an2(b).includes(an2(a));
+      };
+      // phương tiện: số chuyến bay / tên tàu nằm trong ô TKN (TKN thường thêm "/ngày")
+      const vesselEq = (a, b) => { const [x, y] = [an2(a), an2(b)]; return !!x && !!y && (x.includes(y) || y.includes(x)); };
+      // PTTT: điều kiện thanh toán trên invoice → mã VNACCS. T/T trả chậm (TT60...) chấp nhận TTR hoặc KC
+      const ptttCodes = (inv) => {
+        const s = an2(inv);
+        if (/^(TT|TTR|TELEGRAPHIC)/.test(s)) return /^TT\d|DAYS?/.test(s) ? ['TTR', 'KC'] : ['TTR'];
+        if (/^(LC|LETTEROFCREDIT)/.test(s)) return ['LC'];
+        if (/^DA/.test(s)) return ['DA']; if (/^DP/.test(s)) return ['DP']; if (/^CAD/.test(s)) return ['CAD'];
+        if (/^(FOC|FREE|NOCOMMERCIAL|NCV)/.test(s)) return ['KHONGTT'];
+        return [s];
+      };
+      const ptttEq = (a, b) => ptttCodes(b).includes(an2(a));
+      // Mã PTVC theo cột Vận chuyển của kế hoạch nhập: 1 air/express, 2 FCL, 3 LCL, 4 truck, còn lại 5–8 (không được 9)
+      const ptvcOf = (t) => {
+        const s = str(t).trim().toUpperCase(); if (!s) return '';
+        const c = /AIR|EXPRESS|COURIER/.test(s) ? '1' : /FCL/.test(s) ? '2' : /LCL/.test(s) ? '3' : /TRUCK|ROAD/.test(s) ? '4' : '5-8';
+        return `${c} (${s})`;
+      };
+      const ptvcEq = (a, b) => { const c = str(b).split(' ')[0]; const v = str(a).trim(); return c === '5-8' ? /^[5-8]$/.test(v) : v === c; };
       const F = [
         { k: 'vanDonFull', label: 'Số vận đơn', eq: (a, b) => billKey(a) === billKey(b),
           doc: (d) => (['bill', 'freight', 'an'].includes(d.kind) ? d.bill : ''), plan: (p) => p.bill },
@@ -561,6 +590,14 @@
         { k: 'ngayDen', label: 'Ngày hàng đến', eq: same, doc: (d) => (d.kind === 'an' ? d.eta : ''), plan: (p) => p.eta, planLevel: 'warn' },
         { k: 'freight', label: 'Phí vận chuyển', eq: (a, b) => near(a, b, 1), doc: (d) => (d.kind === 'freight' ? num(d.freight) : null) },
         { k: 'freightCur', label: 'Mã tiền phí vận chuyển', eq: same, doc: (d) => (d.kind === 'freight' ? d.currency : '') },
+        { k: 'ptvc', label: 'Mã phương thức vận chuyển', eq: ptvcEq, plan: (p) => ptvcOf(p.transport),
+          extra: (tv) => (str(tv).trim() === '9' ? 'Không được khai mã PTVC 9' : '') },
+        { k: 'ddLK', label: 'Mã địa điểm lưu kho', eq: sameCode, doc: (d) => (d.kind === 'an' ? d.whCode : '') },
+        { k: 'tenDDLK', label: 'Tên địa điểm lưu kho', eq: looseName, level: () => 'warn', doc: (d) => (d.kind === 'an' ? d.whName : '') },
+        { k: 'ddXep', label: 'Mã địa điểm xếp hàng', eq: sameCode, doc: (d) => (['invoice', 'an'].includes(d.kind) && isLocode(d.pol) ? d.pol : '') },
+        { k: 'tenDDXep', label: 'Tên địa điểm xếp hàng', eq: looseName, level: () => 'warn', doc: (d) => (['invoice', 'an'].includes(d.kind) && !isLocode(d.pol) ? d.pol : '') },
+        { k: 'phuongTien', label: 'Phương tiện vận chuyển', eq: vesselEq, level: () => 'warn', doc: (d) => (['bill', 'an'].includes(d.kind) ? d.vessel : '') },
+        { k: 'pttt', label: 'Phương thức thanh toán', eq: ptttEq, level: () => 'warn', doc: (d) => (d.kind === 'invoice' ? d.payment : '') },
         { k: 'loaiHinh', label: 'Loại hình', eq: same, plan: (p) => p.reqType },
         { k: 'tenNNK', label: 'Tên người xuất khẩu', eq: (a, b) => nameIn2(b, a), plan: (p) => p.tenNXK, planLevel: 'warn' },
       ];
@@ -589,6 +626,8 @@
           row.cells[col] = { v: shown.join(' / '), raw: vals[0].v, st };
         }
         const sts = Object.values(row.cells).map((c) => c.st);
+        const extra = f.extra && filled(tv) ? f.extra(tv) : '';
+        if (extra) { mark(f.k, 'tkn', extra, 'error'); sts.push('error'); }
         row.status = !filled(tv) ? 'empty' : sts.includes('error') ? 'error' : sts.includes('warn') ? 'warn' : row.compared ? 'ok' : 'none';
         if (row.status === 'ok') ok(f.k);
         if (row.status === 'empty' && row.compared === 0 && sts.some((x) => x !== 'empty')) warn(f.k, 'TKN chưa có giá trị');

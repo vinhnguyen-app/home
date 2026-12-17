@@ -13,7 +13,11 @@
  "kind": "invoice" | "packing" | "bill" | "an" | "freight" | "other",
  "invoiceNo": "", "invoiceDate": "dd/mm/yyyy", "term": "EXW/FOB/CIF...", "currency": "USD...", "total": số,
  "bill": "số vận đơn / AWB / B/L", "pieces": số kiện, "grossWeight": số kg, "netWeight": số kg, "eta": "dd/mm/yyyy",
- "freight": số tiền cước chưa VAT, "lines": [{"pn": "mã hàng/part no", "hs": "", "npl": "", "desc": "", "qty": số, "price": số, "amount": số}]
+ "freight": số tiền cước chưa VAT,
+ "portOfLoading": "cảng/sân bay xếp hàng: mã UN/LOCODE 5 ký tự (vd CNSZX) nếu chứng từ ghi, không thì tên (vd SHENZHEN)",
+ "vessel": "số chuyến bay hoặc tên tàu/số chuyến (vd 8K0525)", "warehouseCode": "mã địa điểm lưu kho hải quan (vd 01DDEC1)",
+ "warehouseName": "tên kho lưu hàng", "paymentTerm": "điều kiện thanh toán ghi trên invoice (vd T/T, TT60, L/C)",
+ "lines": [{"pn": "mã hàng/part no", "hs": "", "npl": "", "desc": "", "qty": số, "price": số, "amount": số}]
 }
 Quy ước: invoice = commercial invoice; packing = packing list; bill = vận đơn (air waybill, B/L); an = arrival notice / giấy báo hàng đến;
 freight = thông báo cước, debit note, hóa đơn cước. Một trang vừa là vận đơn vừa kèm invoice thì chọn loại chiếm phần chính.
