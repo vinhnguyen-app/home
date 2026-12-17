@@ -120,9 +120,15 @@
 
   // ================= Nhận diện loại tờ khai =================
   function detectType(ws) {
-    const head = norm(cellText(ws, 'C1')) + ' ' + norm(cellText(ws, 'E2')) + ' ' + norm(cellText(ws, 'F2'));
-    if (head.includes('<EXP>') || head.includes('XUẤT KHẨU')) return 'TKX';
-    if (head.includes('<IMP>') || head.includes('NHẬP KHẨU')) return 'TKN';
+    // Nhận diện chặt: mã <IMP>/<EXP> ở C1, hoặc tiêu đề E2/F2 có cả "TỜ KHAI" và "NHẬP/XUẤT KHẨU"
+    // (tránh nhầm invoice / packing list Excel có chữ "nhập khẩu" là tờ khai)
+    const c1 = norm(cellText(ws, 'C1'));
+    if (c1.includes('<EXP>')) return 'TKX';
+    if (c1.includes('<IMP>')) return 'TKN';
+    const title = norm(cellText(ws, 'E2')) + ' ' + norm(cellText(ws, 'F2'));
+    if (!title.includes('TỜ KHAI')) return null;
+    if (title.includes('XUẤT KHẨU')) return 'TKX';
+    if (title.includes('NHẬP KHẨU')) return 'TKN';
     return null;
   }
 

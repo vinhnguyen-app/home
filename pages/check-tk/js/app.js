@@ -118,7 +118,8 @@
         const text = await pdfText(buf);
         if (text.replace(/\s/g, '').length >= 40) {
           const d = D.parsePdfText(text, f.name);
-          if (d.kind !== 'unknown' || !cfgState.geminiKey) return [d];
+          // invoice / packing list PDF có chữ: cách đọc chữ chỉ lấy được ít thông tin, ưu tiên Gemini nếu có key
+          if (!cfgState.geminiKey || !['unknown', 'invoice', 'packing'].includes(d.kind)) return [d];
         }
       }
       // bản scan / ảnh: đọc bằng Gemini ở chế độ nền, hiện dòng "đang đọc" trước

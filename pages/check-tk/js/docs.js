@@ -132,8 +132,13 @@
       const grid = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: false, defval: '', blankrows: true });
       const all = up(grid.slice(0, 15).map((r) => r.join(' ')).join(' '));
       let doc = null;
-      if (/COMMERCIAL\s+INVOICE|^\s*INVOICE\b|\bINVOICE\b/.test(all) && !/PACKING/.test(all)) doc = parseInvoiceGrid(grid);
-      else if (/PACKING/.test(all)) doc = parsePackingGrid(grid);
+      // tiêu đề nào xuất hiện trước thì là loại đó (invoice có thể nhắc "packing", packing có thể nhắc "invoice no")
+      const sn = up(name);
+      const pi = all.search(/PACKING\s*LIST|\bP\/L\b/), ii = all.search(/COMMERCIAL\s+INVOICE|PROFORMA\s+INVOICE|\bINVOICE\b/);
+      const isPack = /PACK|^PL\b/.test(sn) || (pi >= 0 && (ii < 0 || pi < ii || !/COMMERCIAL\s+INVOICE|PROFORMA\s+INVOICE/.test(all)));
+      const isInv = !isPack && (/INV/.test(sn) || ii >= 0);
+      if (isInv) doc = parseInvoiceGrid(grid);
+      else if (isPack) doc = parsePackingGrid(grid);
       if (doc) { doc.fileName = fileName + (wb.SheetNames.length > 1 ? ` › ${name}` : ''); out.push(doc); }
     }
     return out;
