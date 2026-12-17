@@ -559,10 +559,10 @@
       };
       // phương tiện: số chuyến bay / tên tàu nằm trong ô TKN (TKN thường thêm "/ngày")
       const vesselEq = (a, b) => { const [x, y] = [an2(a), an2(b)]; return !!x && !!y && (x.includes(y) || y.includes(x)); };
-      // PTTT: điều kiện thanh toán trên invoice → mã VNACCS. T/T trả chậm (TT60...) chấp nhận TTR hoặc KC
+      // PTTT: điều kiện thanh toán trên invoice → mã trên TKN. T/T, TTR (kể cả trả chậm TT60...) đều khai KC
       const ptttCodes = (inv) => {
         const s = an2(inv);
-        if (/^(TT|TTR|TELEGRAPHIC)/.test(s)) return /^TT\d|DAYS?/.test(s) ? ['TTR', 'KC'] : ['TTR'];
+        if (/^(TT|TTR|TELEGRAPHIC)/.test(s)) return ['KC'];
         if (/^(LC|LETTEROFCREDIT)/.test(s)) return ['LC'];
         if (/^DA/.test(s)) return ['DA']; if (/^DP/.test(s)) return ['DP']; if (/^CAD/.test(s)) return ['CAD'];
         if (/^(FOC|FREE|NOCOMMERCIAL|NCV)/.test(s)) return ['KHONGTT'];

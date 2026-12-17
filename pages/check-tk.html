@@ -14,7 +14,7 @@
     Admin sửa ở trang Admin > Cài đặt hệ thống. Mỗi user có thể ghi đè bằng cài đặt riêng: userSettings/<username> { checkTk: { company, sheets } }.
     guard.js kiểm tra đăng nhập (Admin xem được mọi ứng dụng) + thêm menu Home / Ứng dụng.
   -->
-  <link rel="stylesheet" href="check-tk/css/style.css?v=7">
+  <link rel="stylesheet" href="check-tk/css/style.css?v=8">
   <style>
     body { opacity: 0; transition: opacity .2s; } body.ready { opacity: 1; }
     .who { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); border-left: 1px solid var(--line); padding-left: 10px; }
@@ -143,11 +143,11 @@
   </dialog>
 
   <!-- SheetJS (thư viện đọc Excel) nạp trễ trong app.js khi cần, để trang mở nhanh -->
-  <script src="check-tk/js/config.js?v=7"></script>
-  <script src="check-tk/js/core.js?v=7"></script>
-  <script src="check-tk/js/docs.js?v=7"></script>
-  <script src="check-tk/js/gemini.js?v=7"></script>
-  <script src="check-tk/js/app.js?v=7"></script>
+  <script src="check-tk/js/config.js?v=8"></script>
+  <script src="check-tk/js/core.js?v=8"></script>
+  <script src="check-tk/js/docs.js?v=8"></script>
+  <script src="check-tk/js/gemini.js?v=8"></script>
+  <script src="check-tk/js/app.js?v=8"></script>
   <script type="module">
   // Thông tin DN và link Google Sheet:
   //  - chung của hệ thống: settings/check-tk { company, sheets } (Admin sửa ở trang Admin)
