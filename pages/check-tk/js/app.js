@@ -126,7 +126,7 @@
       }
       // bản scan / ảnh: đọc bằng Gemini ở chế độ nền, hiện dòng "đang đọc" trước
       const mime = /\.pdf$/i.test(f.name) ? 'application/pdf' : 'image/' + f.name.split('.').pop().toLowerCase().replace('jpg', 'jpeg');
-      const ph = { kind: 'scan', label: 'Bản scan', fileName: f.name, note: cfgState.geminiKey ? 'Đang đọc bằng Gemini…' : 'Chưa có key Gemini để đọc bản scan (Admin cài ở trang Admin).' };
+      const ph = { kind: 'scan', label: text.replace(/\s/g, '').length >= 200 ? 'PDF' : 'Bản scan', fileName: f.name, note: cfgState.geminiKey ? 'Đang đọc bằng Gemini…' : 'Chưa có key Gemini để đọc bản scan (Admin cài ở trang Admin).' };
       if (cfgState.geminiKey) {
         // PDF có chữ: gửi phần chữ (nhanh); bản scan / ảnh: gửi nguyên file
         window.CheckTKGemini.readDoc(buf, mime, cfgState.geminiKey, isOversea() ? '' : 'vat', text.replace(/\s/g, '').length >= 200 ? text : '')
@@ -321,19 +321,32 @@
     // ----- phần đầu: chia 2 bảng (tab Oversea: các trường còn lại) -----
     const rows = r.header.filter((h) => !ovsKeys.has(h.key) && (!only || h.status === 'error' || h.status === 'warn'));
     const half = Math.ceil(rows.length / 2);
-    const table = (list) => `<table class="htab"><colgroup><col class="c-st"><col class="c-lb"><col><col></colgroup>
-      <thead><tr><th></th><th>Trường</th><th>TKX${state.TKX ? '' : ' <small>(chưa mở)</small>'}</th><th>TKN${state.TKN ? '' : ' <small>(chưa mở)</small>'}</th></tr></thead><tbody>${list.map((h) => `
+    // cột HĐ (tab Domestics, khi đã mở hóa đơn): giá trị trên hóa đơn; HĐ không có giá trị → tô vàng
+    const hasHD = !!r.vat;
+    const HDST = { ok: ' <span class="ok-tick">✓</span>', error: ' <span class="bad-x">✗</span>', warn: ' <span class="warn-q">?</span>' };
+    const hdCls = (st) => (st === 'error' ? 'c-err' : st === 'warn' ? 'c-warn' : st === 'ok' ? 'c-ok' : '');
+    const hdCell = (h) => {
+      if (!hasHD) return '';
+      if (!h.hd && !h.hdSub) return '<td class="hd-empty"></td>';
+      const main = h.hd ? `<span>${esc(h.hd.v)}</span>${HDST[h.hd.st] || ''}` : '';
+      const subl = h.hdSub ? `<div class="hd-sub ${h.hdSub.st}">${esc(h.hdSub.v)}${HDST[h.hdSub.st] || ''}</div>` : '';
+      return `<td class="hd ${hdCls(h.hd ? h.hd.st : '')} ${HEADER_NUM.has(h.key) ? 'num' : ''}">${main}${subl}</td>`;
+    };
+    const table = (list) => `<table class="htab${hasHD ? ' with-hd' : ''}"><colgroup><col class="c-st"><col class="c-lb"><col><col>${hasHD ? '<col>' : ''}</colgroup>
+      <thead><tr><th></th><th>Trường</th><th>TKX${state.TKX ? '' : ' <small>(chưa mở)</small>'}</th><th>TKN${state.TKN ? '' : ' <small>(chưa mở)</small>'}</th>${hasHD ? `<th title="${esc(r.vat.fileName || '')}">HĐ <small>${esc(r.vat.no || '')}</small></th>` : ''}</tr></thead><tbody>${list.map((h) => `
       <tr class="${h.status}">
         <td>${icon(h.status)}</td>
         <td class="lb">${esc(h.label)}</td>
         <td class="${cellCls(h, 'tkx')}">${h.tkx === null && (!state.TKX || state.TKX.header[h.key] === null) ? '<span class="ed" style="pointer-events:none"></span>' : ed('TKX', 'h', h.key, undefined, h.tkx)}${cellNotes(h.cell.tkx)}</td>
         <td class="${cellCls(h, 'tkn')}">${ed('TKN', 'h', h.key, undefined, h.tkn)}${cellNotes(h.cell.tkn)}${h.msgs.length ? `<div class="msg">${h.msgs.map(esc).join('<br>')}</div>` : ''}</td>
+        ${hdCell(h)}
       </tr>`).join('')}</tbody></table>`;
     $('hgrid').innerHTML = rows.length ? table(rows.slice(0, half)) + (rows.length > half ? table(rows.slice(half)) : '<div></div>') : '<p>Phần đầu không có lỗi.</p>';
 
     // ----- dòng hàng -----
     const fields = r.lineFields;
-    $('tblLines').querySelector('thead').innerHTML = `<tr><th></th><th>STT</th><th></th>${fields.map((f) => `<th>${esc(f.label)}</th>`).join('')}<th>Kết quả</th></tr>`;
+    // bỏ cột Kết quả: thông báo của dòng hiện khi rê chuột vào biểu tượng trạng thái; hàng HĐ khi đã mở hóa đơn
+    $('tblLines').querySelector('thead').innerHTML = `<tr><th></th><th>STT</th><th></th>${fields.map((f) => `<th>${esc(f.label)}</th>`).join('')}</tr>`;
     $('tblLines').querySelector('tbody').innerHTML = r.lines
       .filter((l) => !only || !l.ok || l.warn)
       .map((l) => {
@@ -356,16 +369,21 @@
             const miss = c.tkx && c.tkn ? C.missingWords(c.tkx, c.tkn) : [];
             res = `<span class="r-soft">${miss.length ? 'TKN thiếu: ' + esc(miss.join(', ')) : 'khác'}</span>`;
           } else res = `<span class="r-bad">${c.diff !== undefined ? 'Δ ' + esc(C.fmtNum(c.diff)) : '≠'}</span>`;
-          const nb = l.npl && l.npl.bad && l.npl.bad[f.k];
+          const nb = (l.npl && l.npl.bad && l.npl.bad[f.k]) || (l.hd && l.hd[f.k] && l.hd[f.k].st !== 'ok' && { status: l.hd[f.k].st });
           const cls = [nb ? (nb.status === 'error' ? 'bad' : 'soft') : c.ok || f.info ? '' : c.soft ? 'soft' : 'bad', f.num ? 'num' : '', f.k === 'name' ? 'name' : '', f.k === 'code' ? 'code' : ''].join(' ');
-          return `<td class="${cls}"><div class="sx">${ed('TKX', 'l', f.k, i, c.tkx)}</div><div class="sn">${ed('TKN', 'l', f.k, i, c.tkn)}</div><div class="sr">${res}</div></td>`;
+          let hdRow = '';
+          if (hasHD) {
+            const hv = l.hd && l.hd[f.k];
+            hdRow = hv ? `<div class="sh ${hdCls(hv.st)}">${esc(typeof hv.v === 'number' ? C.fmtNum(hv.v) : hv.v)}${HDST[hv.st] || ''}</div>` : '<div class="sh hd-empty"></div>';
+          }
+          return `<td class="${cls}"><div class="sx">${ed('TKX', 'l', f.k, i, c.tkx)}</div><div class="sn">${ed('TKN', 'l', f.k, i, c.tkn)}</div>${hdRow}<div class="sr">${res}</div></td>`;
         }).join('');
         const calc = Object.entries(l.calc).map(([sd, c]) => `${sd.toUpperCase()} L×G ${c.ok ? '✓' : '≠'}`).join(' · ');
-        const issues = l.issues.length ? l.issues.map((x) => `<div class="${x.status}">${esc(x.msg)}</div>`).join('') : '<div class="r-ok">Khớp</div>';
-        return `<tr class="row-${st}"><td>${icon(st)}</td><td class="num">${l.stt}</td>
-          <td><span class="lab" style="color:var(--x)">X</span><span class="lab" style="color:var(--n)">N</span><span class="lab">KQ</span></td>
-          ${cells}<td class="issues">${issues}<div style="color:#98a1b0;margin-top:2px">${calc}</div></td></tr>`;
-      }).join('') || `<tr><td colspan="${fields.length + 4}">Không có dòng hàng lỗi.</td></tr>`;
+        const tip = (l.issues.length ? l.issues.map((x) => x.msg).join('\n') : 'Khớp') + (calc ? '\n' + calc : '');
+        return `<tr class="row-${st}"><td title="${esc(tip)}">${icon(st)}</td><td class="num">${l.stt}</td>
+          <td><span class="lab" style="color:var(--x)">X</span><span class="lab" style="color:var(--n)">N</span>${hasHD ? '<span class="lab" style="color:#8a5a00">HĐ</span>' : ''}<span class="lab">KQ</span></td>
+          ${cells}</tr>`;
+      }).join('') || `<tr><td colspan="${fields.length + 3}">Không có dòng hàng lỗi.</td></tr>`;
   }
 
   // ---------- sửa giá trị ----------

@@ -109,3 +109,11 @@ tr.warn .msg, .msg.warn { color: var(--warn); }
 /* tên hàng luôn hiện đầy đủ, không cắt bớt */
 .lines td.name .sx, .lines td.name .sn { height: auto; }
 [hidden] { display: none !important; }
+/* cột / hàng Hóa đơn (tab Domestics) */
+.hd-empty { background: #fffbe6 !important; }
+.htab td.hd { color: #6b4a00; } .htab td.hd.c-ok { background: #f3faf6; } .htab td.hd.c-err { background: var(--err-bg); color: var(--err); font-weight: 600; }
+.htab td.hd.c-warn { background: var(--warn-bg); }
+.lines .sh { min-height: 17px; line-height: 17px; color: #6b4a00; border-top: 1px dotted #eadfb8; white-space: normal; }
+.lines .sh.c-err { color: var(--err); font-weight: 600; } .lines .sh.c-warn { color: var(--warn); }
+.ok-tick { color: var(--ok); font-weight: 700; } .bad-x { color: var(--err); font-weight: 700; } .warn-q { color: var(--warn); font-weight: 700; }
+.hd-sub { font-size: 11.5px; color: #6b4a00; margin-top: 2px; } .hd-sub.error { color: var(--err); font-weight: 600; } .hd-sub.warn { color: var(--warn); }

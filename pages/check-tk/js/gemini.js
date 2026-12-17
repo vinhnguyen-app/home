@@ -92,7 +92,9 @@ Số viết dạng số JSON (không dấu ngăn cách nghìn; chú ý hóa đơ
   async function readDoc(buf, mime, key, kind, text) {
     const prompt = kind === 'vat' ? PROMPT_VAT : PROMPT;
     if (!key) throw new Error('Chưa có key Gemini (Admin cài ở trang Admin > Cài đặt hệ thống > Key Gemini).');
-    const list = await pickModels(key);
+    let list = await pickModels(key);
+    // gửi chữ (PDF có chữ): model nhẹ đọc đủ chính xác và nhanh hơn nhiều; số liệu sai thì linesOk() chuyển model khác
+    if (text && list.includes('gemini-3.1-flash-lite')) list = ['gemini-3.1-flash-lite'].concat(list.filter((m) => m !== 'gemini-3.1-flash-lite'));
     const body = {
       contents: [{ role: 'user', parts: [text ? { text: 'Nội dung chữ trích từ file PDF chứng từ:\n' + text } : { inline_data: { mime_type: mime, data: b64(buf) } }, { text: prompt }] }],
       generationConfig: { response_mime_type: 'application/json', temperature: 0 },
