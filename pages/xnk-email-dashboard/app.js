@@ -283,6 +283,46 @@
     }
   }
 
+  let planFilterMode = 'pending'; // 'pending' | 'overdue' | 'due_soon' | 'completed' | 'all'
+
+  function isPlanRowPending(r) {
+    const DONE_RE = /^(đã thông quan|hoàn thành|hoàn tất|đã xong|xong|ok|done|complete|completed|closed|hủy)$/i;
+    const tq = String(r['Trạng thái thông quan'] || '').trim();
+    const st = String(r['Trạng thái'] || '').trim();
+    if (DONE_RE.test(tq) || DONE_RE.test(st)) return false;
+    return true;
+  }
+
+  function parsePlanAmount(val) {
+    const num = Number(String(val || '').replace(/,/g, '').trim());
+    return isNaN(num) ? 0 : num;
+  }
+
+  function summarizeImportPlanPending(rows) {
+    const pending = rows.filter(isPlanRowPending);
+    const completed = rows.filter(r => !isPlanRowPending(r));
+    const overdue = pending.filter(r => {
+      const d = Number(r['Thời hạn (ngày)']);
+      return r['Thời hạn (ngày)'] !== '' && !isNaN(d) && d < 0;
+    });
+    const dueSoon = pending.filter(r => {
+      const d = Number(r['Thời hạn (ngày)']);
+      return r['Thời hạn (ngày)'] !== '' && !isNaN(d) && d >= 0 && d <= 5;
+    });
+    const totalAmount = pending.reduce((sum, r) => sum + parsePlanAmount(r['Trị giá hóa đơn']), 0);
+
+    const byMethod = {};
+    const byPic = {};
+    pending.forEach(r => {
+      const m = String(r['Phương thức'] || 'Khác').trim() || 'Khác';
+      byMethod[m] = (byMethod[m] || 0) + 1;
+      const p = String(r['PIC mở TKN'] || r['PIC Vina'] || 'Chưa phân công').trim() || 'Chưa phân công';
+      byPic[p] = (byPic[p] || 0) + 1;
+    });
+
+    return { total: rows.length, pending, completed, overdue, dueSoon, totalAmount, byMethod, byPic };
+  }
+
   function renderKPIStrip() {
     const strip = document.getElementById('kpi-strip');
     if (currentView === 'sync') {
@@ -290,6 +330,34 @@
       return;
     }
     strip.style.display = 'grid';
+
+    if (currentView === 'import-plan') {
+      const sum = summarizeImportPlanPending(getImportPlanRows());
+      const amtStr = sum.totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const planCards = [
+        { label: 'Lô Pending (Kế hoạch NK)', value: sum.pending.length, sub: `Tổng trị giá: $${amtStr}`, mode: 'pending' },
+        { label: 'Quá hạn (< 0 ngày)', value: sum.overdue.length, sub: 'Cần ưu tiên mở TKN ngay', mode: 'overdue' },
+        { label: 'Sắp đến hạn (0–5 ngày)', value: sum.dueSoon.length, sub: 'Theo dõi sát hạn TK nhập', mode: 'due_soon' },
+        { label: 'Đã thông quan / Hoàn tất', value: sum.completed.length, sub: `Tổng dòng PLAN: ${sum.total}`, mode: 'completed' }
+      ];
+      strip.innerHTML = planCards
+        .map(
+          c => `
+        <div class="kpi-card" data-plan-mode="${c.mode}" style="${planFilterMode === c.mode ? 'border-color:var(--accent);background:#f0f9ff;' : ''}">
+          <div class="kpi-label"><span>${escapeHtml(c.label)}</span></div>
+          <div class="kpi-value">${c.value}</div>
+          <div class="kpi-sub">${escapeHtml(c.sub)}</div>
+        </div>`
+        )
+        .join('');
+      strip.querySelectorAll('.kpi-card[data-plan-mode]').forEach(card => {
+        card.addEventListener('click', () => {
+          planFilterMode = card.dataset.planMode;
+          renderView();
+        });
+      });
+      return;
+    }
 
     const urgentCount = getRows('Quan trọng - Cần xử lý').length;
     const checkCount = getRows('Cần kiểm tra dữ liệu').length;
@@ -639,15 +707,33 @@ function doPost(e) {
 
   function renderImportPlanView() {
     const rows = getImportPlanRows();
+    const sum = summarizeImportPlanPending(rows);
     const q = (document.getElementById('search-input').value || '').trim().toLowerCase();
+
     const filtered = rows
       .map((r, idx) => ({ r, idx }))
       .filter(({ r }) => {
+        if (planFilterMode === 'pending' && !isPlanRowPending(r)) return false;
+        if (planFilterMode === 'overdue') {
+          const d = Number(r['Thời hạn (ngày)']);
+          if (!isPlanRowPending(r) || r['Thời hạn (ngày)'] === '' || isNaN(d) || d >= 0) return false;
+        }
+        if (planFilterMode === 'due_soon') {
+          const d = Number(r['Thời hạn (ngày)']);
+          if (!isPlanRowPending(r) || r['Thời hạn (ngày)'] === '' || isNaN(d) || d < 0 || d > 5) return false;
+        }
+        if (planFilterMode === 'completed' && isPlanRowPending(r)) return false;
         if (!q) return true;
         return Object.values(r).join(' ').toLowerCase().includes(q);
       });
 
     const gasConfigured = !!(localStorage.getItem(SYNC_URL_KEY) || '').trim();
+    const methodBadges = Object.entries(sum.byMethod)
+      .map(([k, v]) => `<span class="badge badge-import">${escapeHtml(k)}: ${v}</span>`)
+      .join(' ') || '<span class="cell-sub">—</span>';
+    const picBadges = Object.entries(sum.byPic)
+      .map(([k, v]) => `<span class="badge badge-assign">${escapeHtml(k)}: ${v}</span>`)
+      .join(' ') || '<span class="cell-sub">—</span>';
 
     const rowsHtml = filtered
       .map(({ r, idx }) => {
@@ -698,11 +784,45 @@ function doPost(e) {
       })
       .join('');
 
+    const modeLabels = {
+      pending: `Các lô Pending (${filtered.length})`,
+      overdue: `Lô Pending Quá hạn (${filtered.length})`,
+      due_soon: `Lô Pending Sắp đến hạn (${filtered.length})`,
+      completed: `Lô Đã thông quan / Hoàn tất (${filtered.length})`,
+      all: `Tất cả Kế hoạch nhập khẩu (${filtered.length})`
+    };
+
     return `
+      <div class="card-box" style="margin-bottom:14px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+          <div>
+            <h3 style="margin:0;">Tổng hợp các lô Pending — Google Sheet Kế hoạch nhập khẩu</h3>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
+              Dữ liệu tổng hợp 100% từ Google Sheet <span class="mono">...AKUGOI</span> (tab <span class="mono">PLAN</span>)
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn ${planFilterMode === 'pending' ? 'btn-primary' : 'btn-secondary'} btn-sm" data-set-plan-mode="pending">🔥 Pending (${sum.pending.length})</button>
+            <button class="btn ${planFilterMode === 'overdue' ? 'btn-primary' : 'btn-secondary'} btn-sm" data-set-plan-mode="overdue">⚠️ Quá hạn (${sum.overdue.length})</button>
+            <button class="btn ${planFilterMode === 'all' ? 'btn-primary' : 'btn-secondary'} btn-sm" data-set-plan-mode="all">📋 Tất cả (${sum.total})</button>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:4px;">
+          <div class="info-box">
+            <div style="font-weight:600;color:var(--text-secondary);">Pending theo Phương thức</div>
+            <div class="badge-list">${methodBadges}</div>
+          </div>
+          <div class="info-box">
+            <div style="font-weight:600;color:var(--text-secondary);">Pending theo PIC phụ trách</div>
+            <div class="badge-list">${picBadges}</div>
+          </div>
+        </div>
+      </div>
+
       <div class="table-card">
         <div class="table-header-bar">
           <div>
-            <div class="table-title">Kế hoạch nhập khẩu — Tab PLAN (${filtered.length})</div>
+            <div class="table-title">${modeLabels[planFilterMode] || modeLabels.pending}</div>
             <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
               Trạng thái đồng bộ ghi ngược: ${
                 gasConfigured
@@ -729,7 +849,7 @@ function doPost(e) {
               </tr>
             </thead>
             <tbody>
-              ${rowsHtml || '<tr><td colspan="6" class="empty-state">Chưa có dữ liệu kế hoạch nhập khẩu.</td></tr>'}
+              ${rowsHtml || '<tr><td colspan="6" class="empty-state">Không có lô nào khớp bộ lọc hiện tại.</td></tr>'}
             </tbody>
           </table>
         </div>
@@ -767,6 +887,12 @@ function doPost(e) {
     if (currentView === 'import-plan') {
       container.innerHTML = renderImportPlanView();
       document.getElementById('btn-add-plan-row').addEventListener('click', openAddImportPlanDrawer);
+      container.querySelectorAll('[data-set-plan-mode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          planFilterMode = btn.dataset.setPlanMode;
+          renderView();
+        });
+      });
       container.querySelectorAll('tbody tr[data-plan-index]').forEach(tr => {
         tr.addEventListener('click', () => openImportPlanDrawer(Number(tr.dataset.planIndex)));
       });
