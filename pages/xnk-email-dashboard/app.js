@@ -292,18 +292,27 @@
     }
   }
 
-  let planFilterMode = 'pending'; // 'pending' | 'overdue' | 'completed' | 'all'
+  let planFilterMode = 'pending'; // 'pending' | 'oversea_no_cd' | 'oversea_not_delivered' | 'dom_no_tkn' | 'dom_opened_not_cleared' | 'overdue' | 'all'
   let planTabFilter = 'all'; // 'all' | 'oversea' | 'domestics'
 
-  function isPlanRowPending(r) {
+  function getPlanPendingBucket(r) {
     if (r._planTab === 'oversea') {
-      const cd = String(r['CD-Nhập kho'] || '').trim().toLowerCase();
-      return cd !== 'đã giao';
+      const cd = String(r['CD-Nhập kho'] || '').trim();
+      const cdLow = cd.toLowerCase();
+      if (cdLow === 'đã giao') return null;
+      if (!cd) return 'oversea_no_cd';
+      return 'oversea_not_delivered';
     }
     const statusTk = String(r['Status TK'] || '').trim().toLowerCase();
     const ttTk = String(r['Trạng thái TK'] || '').trim().toLowerCase();
-    if (statusTk === 'hủy' || ttTk === 'đã thông quan') return false;
-    return true;
+    if (statusTk === 'hủy' || ttTk === 'đã thông quan') return null;
+    const impCd = String(r['Imp CD No.'] || '').trim();
+    if (!impCd) return 'dom_no_tkn';
+    return 'dom_opened_not_cleared';
+  }
+
+  function isPlanRowPending(r) {
+    return getPlanPendingBucket(r) !== null;
   }
 
   function getPlanRemainDays(r) {
@@ -316,25 +325,41 @@
   function summarizeImportPlanPending(rows) {
     const pending = rows.filter(isPlanRowPending);
     const completed = rows.filter(r => !isPlanRowPending(r));
-    const pendingOversea = pending.filter(r => r._planTab === 'oversea');
-    const pendingDomestics = pending.filter(r => r._planTab === 'domestics');
+    const overseaNoCd = pending.filter(r => getPlanPendingBucket(r) === 'oversea_no_cd');
+    const overseaNotDelivered = pending.filter(r => getPlanPendingBucket(r) === 'oversea_not_delivered');
+    const domNoTkn = pending.filter(r => getPlanPendingBucket(r) === 'dom_no_tkn');
+    const domOpenedNotCleared = pending.filter(r => getPlanPendingBucket(r) === 'dom_opened_not_cleared');
+
     const overdue = pending.filter(r => {
       const d = getPlanRemainDays(r);
       return (d !== null && d < 0) || String(r['Quá hạn'] || '').trim().toLowerCase() === 'quá hạn';
     });
 
-    const byMethod = {};
+    const domSubStages = {
+      notSent: domNoTkn.filter(r => !String(r['Status TK'] || '').trim()).length,
+      sentFwd: domNoTkn.filter(r => String(r['Status TK'] || '').trim().toLowerCase() === 'đã gửi').length,
+      checked: domNoTkn.filter(r => String(r['Status TK'] || '').trim().toLowerCase() === 'đã check tk').length,
+      waitNo: domNoTkn.filter(r => String(r['Status TK'] || '').trim().toLowerCase() === 'đã mở tk').length
+    };
+
     const byFwd = {};
     pending.forEach(r => {
-      const m = r._planTab === 'oversea'
-        ? (String(r['Vận chuyển'] || 'Oversea').trim() || 'Oversea')
-        : (String(r['Request CD type'] || r['LH'] || 'Domestics').trim() || 'Domestics');
-      byMethod[m] = (byMethod[m] || 0) + 1;
       const f = String(r['FWD'] || 'Chưa giao FWD').trim() || 'Chưa giao FWD';
       byFwd[f] = (byFwd[f] || 0) + 1;
     });
 
-    return { total: rows.length, pending, pendingOversea, pendingDomestics, completed, overdue, byMethod, byFwd };
+    return {
+      total: rows.length,
+      pending,
+      completed,
+      overseaNoCd,
+      overseaNotDelivered,
+      domNoTkn,
+      domOpenedNotCleared,
+      domSubStages,
+      overdue,
+      byFwd
+    };
   }
 
   function renderKPIStrip() {
@@ -348,15 +373,15 @@
     if (currentView === 'import-plan') {
       const sum = summarizeImportPlanPending(getImportPlanRows());
       const planCards = [
-        { label: 'Tổng lô Pending', value: sum.pending.length, sub: `Oversea: ${sum.pendingOversea.length} • Domestics: ${sum.pendingDomestics.length}`, mode: 'pending', tab: 'all' },
-        { label: 'Pending 1. Oversea', value: sum.pendingOversea.length, sub: 'Chưa "Đã giao" (CD-Nhập kho)', mode: 'pending', tab: 'oversea' },
-        { label: 'Pending 2. Domestics', value: sum.pendingDomestics.length, sub: 'Chưa "Đã thông quan" (trừ Hủy)', mode: 'pending', tab: 'domestics' },
-        { label: 'Quá hạn / Cảnh báo', value: sum.overdue.length, sub: `Đã hoàn tất/Hủy: ${sum.completed.length} / ${sum.total}`, mode: 'overdue', tab: 'all' }
+        { label: '1. Oversea chưa mở TK', value: sum.overseaNoCd.length, sub: 'CD-Nhập kho đang trống', mode: 'oversea_no_cd', tab: 'oversea' },
+        { label: '2. Oversea chưa giao hàng', value: sum.overseaNotDelivered.length, sub: 'Đã có TK, chưa "Đã giao"', mode: 'oversea_not_delivered', tab: 'oversea' },
+        { label: '3. Nội địa chưa mở TKN', value: sum.domNoTkn.length, sub: `Chưa gửi: ${sum.domSubStages.notSent} • Đã gửi: ${sum.domSubStages.sentFwd} • Check: ${sum.domSubStages.checked}`, mode: 'dom_no_tkn', tab: 'domestics' },
+        { label: '4. Đã mở chưa Thông quan', value: sum.domOpenedNotCleared.length, sub: 'Đã có số TKN, chờ thông quan', mode: 'dom_opened_not_cleared', tab: 'domestics' }
       ];
       strip.innerHTML = planCards
         .map(
           c => `
-        <div class="kpi-card" data-plan-mode="${c.mode}" data-plan-tab="${c.tab}" style="${planFilterMode === c.mode && planTabFilter === c.tab ? 'border-color:var(--accent);background:#f0f9ff;' : ''}">
+        <div class="kpi-card" data-plan-mode="${c.mode}" data-plan-tab="${c.tab}" style="${planFilterMode === c.mode ? 'border-color:var(--accent);background:#f0f9ff;' : ''}">
           <div class="kpi-label"><span>${escapeHtml(c.label)}</span></div>
           <div class="kpi-value">${c.value}</div>
           <div class="kpi-sub">${escapeHtml(c.sub)}</div>
@@ -731,6 +756,14 @@ function doPost(e) {
     return '';
   }
 
+  function getBucketLabel(bucket) {
+    if (bucket === 'oversea_no_cd') return { text: 'Oversea chưa mở TK', cls: 'badge-urgent' };
+    if (bucket === 'oversea_not_delivered') return { text: 'Oversea chưa giao hàng', cls: 'badge-check' };
+    if (bucket === 'dom_no_tkn') return { text: 'Nội địa chưa mở TKN', cls: 'badge-unclass' };
+    if (bucket === 'dom_opened_not_cleared') return { text: 'Đã mở chưa Thông quan', cls: 'badge-import' };
+    return { text: 'Đã hoàn tất', cls: 'badge-assign' };
+  }
+
   function renderImportPlanView() {
     const rows = getImportPlanRows();
     const sum = summarizeImportPlanPending(rows);
@@ -738,22 +771,21 @@ function doPost(e) {
 
     const filtered = rows.filter(r => {
       if (planTabFilter !== 'all' && r._planTab !== planTabFilter) return false;
-      if (planFilterMode === 'pending' && !isPlanRowPending(r)) return false;
+      const bucket = getPlanPendingBucket(r);
+      if (planFilterMode === 'pending' && !bucket) return false;
+      if (['oversea_no_cd', 'oversea_not_delivered', 'dom_no_tkn', 'dom_opened_not_cleared'].includes(planFilterMode)) {
+        if (bucket !== planFilterMode) return false;
+      }
       if (planFilterMode === 'overdue') {
         const d = getPlanRemainDays(r);
         const isOv = (d !== null && d < 0) || String(r['Quá hạn'] || '').trim().toLowerCase() === 'quá hạn';
-        if (!isPlanRowPending(r) || !isOv) return false;
+        if (!bucket || !isOv) return false;
       }
-      if (planFilterMode === 'completed' && isPlanRowPending(r)) return false;
       if (!q) return true;
       return Object.values(r).join(' ').toLowerCase().includes(q);
     });
 
     const gasConfigured = !!(localStorage.getItem(SYNC_URL_KEY) || '').trim();
-    const methodBadges = Object.entries(sum.byMethod)
-      .sort((a, b) => b[1] - a[1])
-      .map(([k, v]) => `<span class="badge badge-import">${escapeHtml(k)}: ${v}</span>`)
-      .join(' ') || '<span class="cell-sub">—</span>';
     const fwdBadges = Object.entries(sum.byFwd)
       .sort((a, b) => b[1] - a[1])
       .map(([k, v]) => `<span class="badge badge-assign">${escapeHtml(k)}: ${v}</span>`)
@@ -763,6 +795,8 @@ function doPost(e) {
     const rowsHtml = displayList
       .map(r => {
         const isOv = r._planTab === 'oversea';
+        const bucket = getPlanPendingBucket(r);
+        const bMeta = getBucketLabel(bucket);
         const days = getPlanRemainDays(r);
         let dayBadge = 'badge-other';
         if (days !== null) {
@@ -771,8 +805,8 @@ function doPost(e) {
         const doc1 = isOv ? (r['Bill No'] || '—') : (r['CD export No.'] || '—');
         const doc2 = isOv ? (r['Invoice No.'] || '—') : (r['VAT No.'] || '—');
         const dateRef = isOv ? (r['ETA/ATA'] || '—') : (r['CD date'] || '—');
-        const impCd = isOv ? (r['CD-Nhập kho'] || 'Chưa giao') : (r['Imp CD No.'] || 'Chưa mở TK');
-        const statusText = isOv ? (r['CD-Nhập kho'] || 'Chờ xử lý') : (r['Trạng thái TK'] || r['Status TK'] || 'Chờ xử lý');
+        const impCd = isOv ? (r['CD-Nhập kho'] || 'Chưa mở TK') : (r['Imp CD No.'] || 'Chưa có số TKN');
+        const statusText = isOv ? (r['CD-Nhập kho'] || 'Chưa mở TK') : (r['Trạng thái TK'] || r['Status TK'] || 'Chưa gửi FWD');
         const typeLabel = isOv ? (r['Vận chuyển'] || 'Oversea') : (r['Request CD type'] || r['LH'] || 'Domestics');
         const flow = (r['Phân luồng'] || '').toLowerCase();
         const flowBadge = flow.includes('đỏ') ? 'badge-urgent' : flow.includes('vàng') ? 'badge-check' : flow.includes('xanh') ? 'badge-assign' : 'badge-other';
@@ -781,9 +815,10 @@ function doPost(e) {
         return `
           <tr data-plan-tab="${r._planTab}" data-plan-idx="${r._planIdx}">
             <td>
-              <span class="badge ${isOv ? 'badge-import' : 'badge-dom-import'}">${escapeHtml(r._planLabel)}</span>
-              <div style="margin-top:4px;">
-                ${days !== null ? `<span class="badge ${dayBadge}">${days} ngày</span>` : `<span class="badge ${isPlanRowPending(r) ? 'badge-check' : 'badge-assign'}">${isPlanRowPending(r) ? 'Pending' : 'Xong'}</span>`}
+              <span class="badge ${bMeta.cls}">${escapeHtml(bMeta.text)}</span>
+              <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;">
+                <span class="badge ${isOv ? 'badge-import' : 'badge-dom-import'}">${escapeHtml(r._planLabel)}</span>
+                ${days !== null ? `<span class="badge ${dayBadge}">${days} ngày</span>` : ''}
               </div>
             </td>
             <td>
@@ -814,9 +849,12 @@ function doPost(e) {
       .join('');
 
     const modeLabels = {
-      pending: `Các lô Pending (${filtered.length})`,
+      pending: `Tất cả lô Pending (${filtered.length})`,
+      oversea_no_cd: `1. Oversea chưa mở TK (${filtered.length})`,
+      oversea_not_delivered: `2. Oversea chưa giao hàng (${filtered.length})`,
+      dom_no_tkn: `3. Nội địa chưa mở TK nhập đối ứng (${filtered.length})`,
+      dom_opened_not_cleared: `4. Đã mở TK nhưng chưa Thông quan (${filtered.length})`,
       overdue: `Lô Pending Quá hạn (${filtered.length})`,
-      completed: `Lô Đã hoàn tất / Hủy (${filtered.length})`,
       all: `Tất cả [VINA] Import plan (${filtered.length})`
     };
 
@@ -824,24 +862,30 @@ function doPost(e) {
       <div class="card-box" style="margin-bottom:14px;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
           <div>
-            <h3 style="margin:0;">Tổng hợp các lô Pending — [VINA] Import plan</h3>
+            <h3 style="margin:0;">Báo cáo Pending — [VINA] Import plan (${sum.pending.length} lô cần theo dõi)</h3>
             <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
-              Dữ liệu tổng hợp 100% từ Google Sheet <span class="mono">1Zm0hNmmTk8Oy3GF7lOZFa7_bVsCw2aHKtWj35sitWNk</span> (1. Oversea + 2. Domestics)
+              Tổng hợp 100% từ Google Sheet <span class="mono">1Zm0hNmmTk8Oy3GF7lOZFa7_bVsCw2aHKtWj35sitWNk</span> (1. Oversea + 2. Domestics)
             </div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button class="btn ${planTabFilter === 'all' ? 'btn-primary' : 'btn-secondary'} btn-sm" data-set-plan-tab="all">Tất cả sheet</button>
-            <button class="btn ${planTabFilter === 'oversea' ? 'btn-primary' : 'btn-secondary'} btn-sm" data-set-plan-tab="oversea">1. Oversea (${sum.pendingOversea.length})</button>
-            <button class="btn ${planTabFilter === 'domestics' ? 'btn-primary' : 'btn-secondary'} btn-sm" data-set-plan-tab="domestics">2. Domestics (${sum.pendingDomestics.length})</button>
-            <button class="btn ${planFilterMode === 'pending' ? 'btn-primary' : 'btn-secondary'} btn-sm" data-set-plan-mode="pending">🔥 Pending (${sum.pending.length})</button>
-            <button class="btn ${planFilterMode === 'overdue' ? 'btn-primary' : 'btn-secondary'} btn-sm" data-set-plan-mode="overdue">⚠️ Quá hạn (${sum.overdue.length})</button>
-            <button class="btn ${planFilterMode === 'all' ? 'btn-primary' : 'btn-secondary'} btn-sm" data-set-plan-mode="all">📋 Tất cả (${sum.total})</button>
+            <button class="btn ${planFilterMode === 'pending' && planTabFilter === 'all' ? 'btn-primary' : 'btn-secondary'} btn-sm" data-set-plan-filter="pending|all">🔥 Tất cả Pending (${sum.pending.length})</button>
+            <button class="btn ${planFilterMode === 'oversea_no_cd' ? 'btn-primary' : 'btn-secondary'} btn-sm" data-set-plan-filter="oversea_no_cd|oversea">🚢 Oversea chưa mở TK (${sum.overseaNoCd.length})</button>
+            <button class="btn ${planFilterMode === 'oversea_not_delivered' ? 'btn-primary' : 'btn-secondary'} btn-sm" data-set-plan-filter="oversea_not_delivered|oversea">🚚 Oversea chưa giao (${sum.overseaNotDelivered.length})</button>
+            <button class="btn ${planFilterMode === 'dom_no_tkn' ? 'btn-primary' : 'btn-secondary'} btn-sm" data-set-plan-filter="dom_no_tkn|domestics">🏭 Nội địa chưa mở TKN (${sum.domNoTkn.length})</button>
+            <button class="btn ${planFilterMode === 'dom_opened_not_cleared' ? 'btn-primary' : 'btn-secondary'} btn-sm" data-set-plan-filter="dom_opened_not_cleared|domestics">⏳ Đã mở chưa Thông quan (${sum.domOpenedNotCleared.length})</button>
+            <button class="btn ${planFilterMode === 'overdue' ? 'btn-primary' : 'btn-secondary'} btn-sm" data-set-plan-filter="overdue|all">⚠️ Quá hạn (${sum.overdue.length})</button>
+            <button class="btn ${planFilterMode === 'all' ? 'btn-primary' : 'btn-secondary'} btn-sm" data-set-plan-filter="all|all">📋 Toàn bộ (${sum.total})</button>
           </div>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:4px;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:4px;">
           <div class="info-box">
-            <div style="font-weight:600;color:var(--text-secondary);">Pending theo Loại hình / Vận chuyển</div>
-            <div class="badge-list">${methodBadges}</div>
+            <div style="font-weight:600;color:var(--text-secondary);">Chi tiết Nội địa chưa mở TKN (${sum.domNoTkn.length} lô)</div>
+            <div class="badge-list">
+              <span class="badge badge-urgent">Chưa gửi FWD: ${sum.domSubStages.notSent}</span>
+              <span class="badge badge-check">Đã gửi FWD: ${sum.domSubStages.sentFwd}</span>
+              <span class="badge badge-import">Đã check TK: ${sum.domSubStages.checked}</span>
+              <span class="badge badge-other">Chờ số TKN: ${sum.domSubStages.waitNo}</span>
+            </div>
           </div>
           <div class="info-box">
             <div style="font-weight:600;color:var(--text-secondary);">Pending theo FWD phụ trách</div>
@@ -871,7 +915,7 @@ function doPost(e) {
           <table class="data-table">
             <thead>
               <tr>
-                <th>Sheet / Thời hạn</th>
+                <th>Nhóm Pending / Thời hạn</th>
                 <th>Nhà xuất khẩu / Loại hình</th>
                 <th>Bill / CD Export / VAT</th>
                 <th>ETA / Ngày CT / Hạn NK</th>
@@ -918,15 +962,11 @@ function doPost(e) {
     if (currentView === 'import-plan') {
       container.innerHTML = renderImportPlanView();
       document.getElementById('btn-add-plan-row').addEventListener('click', openAddImportPlanDrawer);
-      container.querySelectorAll('[data-set-plan-mode]').forEach(btn => {
+      container.querySelectorAll('[data-set-plan-filter]').forEach(btn => {
         btn.addEventListener('click', () => {
-          planFilterMode = btn.dataset.setPlanMode;
-          renderView();
-        });
-      });
-      container.querySelectorAll('[data-set-plan-tab]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          planTabFilter = btn.dataset.setPlanTab;
+          const [mode, tab] = btn.dataset.setPlanFilter.split('|');
+          planFilterMode = mode;
+          planTabFilter = tab || 'all';
           renderView();
         });
       });
