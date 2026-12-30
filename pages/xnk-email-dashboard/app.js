@@ -4,7 +4,7 @@
   const STORAGE_KEY = 'xnk_dashboard_state_v1';
   const SYNC_URL_KEY = 'xnk_gas_webapp_url_v1';
   const SHEET_ID = '1go8P1giWqr2b3cMDOg9Wo3Yji5X7YTmggWH_3Tbfvfs';
-  const IMPORT_PLAN_SHEET_ID = '1l_obMqSJ7K8n5amoIoJpnjzdscZ_fogy9-1glAKUGOI';
+  const IMPORT_PLAN_SHEET_ID = '1Zm0hNmmTk8Oy3GF7lOZFa7_bVsCw2aHKtWj35sitWNk';
   const GMAIL_ACCOUNT = 'thicckhq@gmail.com';
 
   const BIZ_TABS = ['1_Export', '2_Import', '3_Domestic Export', '4_Domestic Import'];
@@ -23,8 +23,8 @@
       subtitle: 'Tổng hợp toàn bộ luồng email XNK từ thicckhq@gmail.com và Google Sheet ...3Tbfvfs'
     },
     'import-plan': {
-      title: 'Kế hoạch nhập khẩu (PLAN)',
-      subtitle: 'Theo dõi & chỉnh sửa đồng bộ 2 chiều với Google Sheet Kế hoạch nhập khẩu (...AKUGOI)'
+      title: 'Kế hoạch nhập khẩu — [VINA] Import plan',
+      subtitle: 'Tổng hợp các lô Pending & đồng bộ 2 chiều với Google Sheet [VINA] Import plan (1. Oversea & 2. Domestics)'
     },
     '1_Export': {
       title: '1_Export — Xuất khẩu Quốc tế',
@@ -262,11 +262,17 @@
     return 'Sheet';
   }
 
-  function getImportPlanRows() {
+  function getImportPlanSheet(tabKey) {
     if (!state.importPlan) {
-      state.importPlan = { sheetId: IMPORT_PLAN_SHEET_ID, sheetName: 'PLAN', headers: [], rows: [] };
+      state.importPlan = { sheetId: IMPORT_PLAN_SHEET_ID, oversea: { headers: [], rows: [] }, domestics: { headers: [], rows: [] } };
     }
-    return state.importPlan.rows || [];
+    return state.importPlan[tabKey] || { headers: [], rows: [] };
+  }
+
+  function getImportPlanRows() {
+    const ov = (getImportPlanSheet('oversea').rows || []).map((r, idx) => ({ ...r, _planTab: 'oversea', _planLabel: '1. Oversea', _planIdx: idx }));
+    const dom = (getImportPlanSheet('domestics').rows || []).map((r, idx) => ({ ...r, _planTab: 'domestics', _planLabel: '2. Domestics', _planIdx: idx }));
+    return [...ov, ...dom];
   }
 
   function updateSidebarCounts() {
@@ -275,7 +281,10 @@
     document.getElementById('count-overview').textContent = uniqueThreads.size;
 
     const planCountEl = document.getElementById('count-import-plan');
-    if (planCountEl) planCountEl.textContent = getImportPlanRows().length;
+    if (planCountEl) {
+      const pendingCount = getImportPlanRows().filter(isPlanRowPending).length;
+      planCountEl.textContent = pendingCount;
+    }
 
     for (const name of ALL_SHEETS) {
       const el = document.getElementById(`count-${name}`);
@@ -283,44 +292,49 @@
     }
   }
 
-  let planFilterMode = 'pending'; // 'pending' | 'overdue' | 'due_soon' | 'completed' | 'all'
+  let planFilterMode = 'pending'; // 'pending' | 'overdue' | 'completed' | 'all'
+  let planTabFilter = 'all'; // 'all' | 'oversea' | 'domestics'
 
   function isPlanRowPending(r) {
-    const DONE_RE = /^(đã thông quan|hoàn thành|hoàn tất|đã xong|xong|ok|done|complete|completed|closed|hủy)$/i;
-    const tq = String(r['Trạng thái thông quan'] || '').trim();
-    const st = String(r['Trạng thái'] || '').trim();
-    if (DONE_RE.test(tq) || DONE_RE.test(st)) return false;
+    if (r._planTab === 'oversea') {
+      const cd = String(r['CD-Nhập kho'] || '').trim().toLowerCase();
+      return cd !== 'đã giao';
+    }
+    const statusTk = String(r['Status TK'] || '').trim().toLowerCase();
+    const ttTk = String(r['Trạng thái TK'] || '').trim().toLowerCase();
+    if (statusTk === 'hủy' || ttTk === 'đã thông quan') return false;
     return true;
   }
 
-  function parsePlanAmount(val) {
-    const num = Number(String(val || '').replace(/,/g, '').trim());
-    return isNaN(num) ? 0 : num;
+  function getPlanRemainDays(r) {
+    const raw = r._planTab === 'oversea' ? r['Hạn còn lại'] : r['Remain'];
+    if (raw === '' || raw === null || raw === undefined) return null;
+    const n = Number(raw);
+    return isNaN(n) ? null : n;
   }
 
   function summarizeImportPlanPending(rows) {
     const pending = rows.filter(isPlanRowPending);
     const completed = rows.filter(r => !isPlanRowPending(r));
+    const pendingOversea = pending.filter(r => r._planTab === 'oversea');
+    const pendingDomestics = pending.filter(r => r._planTab === 'domestics');
     const overdue = pending.filter(r => {
-      const d = Number(r['Thời hạn (ngày)']);
-      return r['Thời hạn (ngày)'] !== '' && !isNaN(d) && d < 0;
+      const d = getPlanRemainDays(r);
+      return (d !== null && d < 0) || String(r['Quá hạn'] || '').trim().toLowerCase() === 'quá hạn';
     });
-    const dueSoon = pending.filter(r => {
-      const d = Number(r['Thời hạn (ngày)']);
-      return r['Thời hạn (ngày)'] !== '' && !isNaN(d) && d >= 0 && d <= 5;
-    });
-    const totalAmount = pending.reduce((sum, r) => sum + parsePlanAmount(r['Trị giá hóa đơn']), 0);
 
     const byMethod = {};
-    const byPic = {};
+    const byFwd = {};
     pending.forEach(r => {
-      const m = String(r['Phương thức'] || 'Khác').trim() || 'Khác';
+      const m = r._planTab === 'oversea'
+        ? (String(r['Vận chuyển'] || 'Oversea').trim() || 'Oversea')
+        : (String(r['Request CD type'] || r['LH'] || 'Domestics').trim() || 'Domestics');
       byMethod[m] = (byMethod[m] || 0) + 1;
-      const p = String(r['PIC mở TKN'] || r['PIC Vina'] || 'Chưa phân công').trim() || 'Chưa phân công';
-      byPic[p] = (byPic[p] || 0) + 1;
+      const f = String(r['FWD'] || 'Chưa giao FWD').trim() || 'Chưa giao FWD';
+      byFwd[f] = (byFwd[f] || 0) + 1;
     });
 
-    return { total: rows.length, pending, completed, overdue, dueSoon, totalAmount, byMethod, byPic };
+    return { total: rows.length, pending, pendingOversea, pendingDomestics, completed, overdue, byMethod, byFwd };
   }
 
   function renderKPIStrip() {
@@ -333,17 +347,16 @@
 
     if (currentView === 'import-plan') {
       const sum = summarizeImportPlanPending(getImportPlanRows());
-      const amtStr = sum.totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       const planCards = [
-        { label: 'Lô Pending (Kế hoạch NK)', value: sum.pending.length, sub: `Tổng trị giá: $${amtStr}`, mode: 'pending' },
-        { label: 'Quá hạn (< 0 ngày)', value: sum.overdue.length, sub: 'Cần ưu tiên mở TKN ngay', mode: 'overdue' },
-        { label: 'Sắp đến hạn (0–5 ngày)', value: sum.dueSoon.length, sub: 'Theo dõi sát hạn TK nhập', mode: 'due_soon' },
-        { label: 'Đã thông quan / Hoàn tất', value: sum.completed.length, sub: `Tổng dòng PLAN: ${sum.total}`, mode: 'completed' }
+        { label: 'Tổng lô Pending', value: sum.pending.length, sub: `Oversea: ${sum.pendingOversea.length} • Domestics: ${sum.pendingDomestics.length}`, mode: 'pending', tab: 'all' },
+        { label: 'Pending 1. Oversea', value: sum.pendingOversea.length, sub: 'Chưa "Đã giao" (CD-Nhập kho)', mode: 'pending', tab: 'oversea' },
+        { label: 'Pending 2. Domestics', value: sum.pendingDomestics.length, sub: 'Chưa "Đã thông quan" (trừ Hủy)', mode: 'pending', tab: 'domestics' },
+        { label: 'Quá hạn / Cảnh báo', value: sum.overdue.length, sub: `Đã hoàn tất/Hủy: ${sum.completed.length} / ${sum.total}`, mode: 'overdue', tab: 'all' }
       ];
       strip.innerHTML = planCards
         .map(
           c => `
-        <div class="kpi-card" data-plan-mode="${c.mode}" style="${planFilterMode === c.mode ? 'border-color:var(--accent);background:#f0f9ff;' : ''}">
+        <div class="kpi-card" data-plan-mode="${c.mode}" data-plan-tab="${c.tab}" style="${planFilterMode === c.mode && planTabFilter === c.tab ? 'border-color:var(--accent);background:#f0f9ff;' : ''}">
           <div class="kpi-label"><span>${escapeHtml(c.label)}</span></div>
           <div class="kpi-value">${c.value}</div>
           <div class="kpi-sub">${escapeHtml(c.sub)}</div>
@@ -353,6 +366,7 @@
       strip.querySelectorAll('.kpi-card[data-plan-mode]').forEach(card => {
         card.addEventListener('click', () => {
           planFilterMode = card.dataset.planMode;
+          planTabFilter = card.dataset.planTab;
           renderView();
         });
       });
@@ -612,48 +626,60 @@
 
   function renderSyncView() {
     const gasUrl = localStorage.getItem(SYNC_URL_KEY) || '';
-    const gasCode = `// Google Apps Script — Dán vào Extensions > Apps Script (hỗ trợ cả 2 Sheet: Email XNK + Kế hoạch NK)
+    const gasCode = `// Google Apps Script — Hỗ trợ Email XNK + [VINA] Import plan (1. Oversea & 2. Domestics)
 const EMAIL_SHEET_ID = '${SHEET_ID}';
 const IMPORT_PLAN_SHEET_ID = '${IMPORT_PLAN_SHEET_ID}';
 
-function readSheetData(ss) {
-  const result = {};
-  ss.getSheets().forEach(sh => {
-    const values = sh.getDataRange().getDisplayValues();
-    if (values.length > 0) {
-      const headers = values[0];
-      const rows = values.slice(1).map((r, idx) => {
-        const obj = { _rowIndex: idx + 2 };
-        headers.forEach((h, i) => obj[h] = r[i]);
-        return obj;
-      });
-      result[sh.getName()] = { headers, rows };
-    }
-  });
-  return result;
+function readTabWithHeaderRow(ss, tabName, headerRow) {
+  const sh = ss.getSheetByName(tabName);
+  if (!sh) return null;
+  const values = sh.getDataRange().getDisplayValues();
+  if (values.length < headerRow) return { headers: [], rows: [] };
+  const headers = values[headerRow - 1];
+  const rows = [];
+  for (let i = headerRow; i < values.length; i++) {
+    const r = values[i];
+    if (!r.some(v => String(v).trim())) continue;
+    const obj = { _rowIndex: i + 1 };
+    headers.forEach((h, j) => { if (h) obj[h] = r[j]; });
+    rows.push(obj);
+  }
+  return { headers: headers.filter(Boolean), rows };
 }
 
 function doGet(e) {
-  const emailSheets = readSheetData(SpreadsheetApp.openById(EMAIL_SHEET_ID));
-  const planSheets = readSheetData(SpreadsheetApp.openById(IMPORT_PLAN_SHEET_ID));
-  return ContentService
-    .createTextOutput(JSON.stringify({ ok: true, sheets: emailSheets, importPlan: planSheets['PLAN'] || null }))
-    .setMimeType(ContentService.MimeType.JSON);
+  const emailSS = SpreadsheetApp.openById(EMAIL_SHEET_ID);
+  const emailSheets = {};
+  emailSS.getSheets().forEach(sh => {
+    emailSheets[sh.getName()] = readTabWithHeaderRow(emailSS, sh.getName(), 1);
+  });
+  const planSS = SpreadsheetApp.openById(IMPORT_PLAN_SHEET_ID);
+  return ContentService.createTextOutput(JSON.stringify({
+    ok: true,
+    sheets: emailSheets,
+    oversea: readTabWithHeaderRow(planSS, '1. Oversea', 2),
+    domestics: readTabWithHeaderRow(planSS, '2. Domestics', 3)
+  })).setMimeType(ContentService.MimeType.JSON);
 }
 
 function doPost(e) {
   const body = JSON.parse(e.postData.contents || '{}');
   if (body.target === 'importPlan') {
-    const sh = SpreadsheetApp.openById(IMPORT_PLAN_SHEET_ID).getSheetByName('PLAN');
-    const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
-    if (body.action === 'delete' && body.rowIndex >= 2) {
+    const tabName = body.planTab === 'oversea' ? '1. Oversea' : '2. Domestics';
+    const headerRow = body.planTab === 'oversea' ? 2 : 3;
+    const sh = SpreadsheetApp.openById(IMPORT_PLAN_SHEET_ID).getSheetByName(tabName);
+    const headers = sh.getRange(headerRow, 1, 1, sh.getLastColumn()).getDisplayValues()[0];
+    if (body.action === 'delete' && body.rowIndex > headerRow) {
       sh.deleteRow(Number(body.rowIndex));
     } else if (body.action === 'append') {
       const row = headers.map(h => (body.data && body.data[h]) || '');
       sh.appendRow(row);
-    } else if (body.action === 'update' && body.rowIndex >= 2) {
-      const row = headers.map(h => (body.data && body.data[h]) || '');
-      sh.getRange(Number(body.rowIndex), 1, 1, headers.length).setValues([row]);
+    } else if (body.action === 'update' && body.rowIndex > headerRow) {
+      headers.forEach((h, idx) => {
+        if (!h || !body.data || !(h in body.data)) return;
+        const cell = sh.getRange(Number(body.rowIndex), idx + 1);
+        if (!cell.getFormula()) cell.setValue(body.data[h]);
+      });
     }
     return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
   }
@@ -666,7 +692,7 @@ function doPost(e) {
           <h3>1. Đồng bộ trực tiếp từ Google Sheet</h3>
           <div class="info-box">
             <div><strong>Sheet Email XNK:</strong> <span class="mono">${SHEET_ID}</span></div>
-            <div><strong>Sheet Kế hoạch NK:</strong> <span class="mono">${IMPORT_PLAN_SHEET_ID}</span></div>
+            <div><strong>[VINA] Import plan:</strong> <span class="mono">${IMPORT_PLAN_SHEET_ID}</span></div>
             <div><strong>Tài khoản Gmail:</strong> ${GMAIL_ACCOUNT}</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -674,7 +700,7 @@ function doPost(e) {
             <button class="btn btn-secondary btn-sm" id="btn-reset-snapshot">↺ Khôi phục dữ liệu gốc</button>
           </div>
           <p style="margin:0;font-size:12px;color:var(--text-muted);">
-            Lưu ý: Để sửa trên Web tự động ghi ngược vào Google Sheet <strong>Kế hoạch nhập khẩu</strong>, hãy triển khai đoạn mã Apps Script bên cạnh (Deploy &gt; Web app &gt; Anyone) và dán URL vào ô bên dưới.
+            Lưu ý: Mã Apps Script bên cạnh hỗ trợ cả 2 sheet <strong>1. Oversea</strong> và <strong>2. Domestics</strong> trong file <strong>[VINA] Import plan</strong> (tự bỏ qua ô công thức khi ghi ngược).
           </p>
         </div>
 
@@ -710,73 +736,76 @@ function doPost(e) {
     const sum = summarizeImportPlanPending(rows);
     const q = (document.getElementById('search-input').value || '').trim().toLowerCase();
 
-    const filtered = rows
-      .map((r, idx) => ({ r, idx }))
-      .filter(({ r }) => {
-        if (planFilterMode === 'pending' && !isPlanRowPending(r)) return false;
-        if (planFilterMode === 'overdue') {
-          const d = Number(r['Thời hạn (ngày)']);
-          if (!isPlanRowPending(r) || r['Thời hạn (ngày)'] === '' || isNaN(d) || d >= 0) return false;
-        }
-        if (planFilterMode === 'due_soon') {
-          const d = Number(r['Thời hạn (ngày)']);
-          if (!isPlanRowPending(r) || r['Thời hạn (ngày)'] === '' || isNaN(d) || d < 0 || d > 5) return false;
-        }
-        if (planFilterMode === 'completed' && isPlanRowPending(r)) return false;
-        if (!q) return true;
-        return Object.values(r).join(' ').toLowerCase().includes(q);
-      });
+    const filtered = rows.filter(r => {
+      if (planTabFilter !== 'all' && r._planTab !== planTabFilter) return false;
+      if (planFilterMode === 'pending' && !isPlanRowPending(r)) return false;
+      if (planFilterMode === 'overdue') {
+        const d = getPlanRemainDays(r);
+        const isOv = (d !== null && d < 0) || String(r['Quá hạn'] || '').trim().toLowerCase() === 'quá hạn';
+        if (!isPlanRowPending(r) || !isOv) return false;
+      }
+      if (planFilterMode === 'completed' && isPlanRowPending(r)) return false;
+      if (!q) return true;
+      return Object.values(r).join(' ').toLowerCase().includes(q);
+    });
 
     const gasConfigured = !!(localStorage.getItem(SYNC_URL_KEY) || '').trim();
     const methodBadges = Object.entries(sum.byMethod)
+      .sort((a, b) => b[1] - a[1])
       .map(([k, v]) => `<span class="badge badge-import">${escapeHtml(k)}: ${v}</span>`)
       .join(' ') || '<span class="cell-sub">—</span>';
-    const picBadges = Object.entries(sum.byPic)
+    const fwdBadges = Object.entries(sum.byFwd)
+      .sort((a, b) => b[1] - a[1])
       .map(([k, v]) => `<span class="badge badge-assign">${escapeHtml(k)}: ${v}</span>`)
       .join(' ') || '<span class="cell-sub">—</span>';
 
-    const rowsHtml = filtered
-      .map(({ r, idx }) => {
-        const days = Number(r['Thời hạn (ngày)']);
+    const displayList = filtered.slice(0, 200);
+    const rowsHtml = displayList
+      .map(r => {
+        const isOv = r._planTab === 'oversea';
+        const days = getPlanRemainDays(r);
         let dayBadge = 'badge-other';
-        if (!isNaN(days) && r['Thời hạn (ngày)'] !== '') {
+        if (days !== null) {
           dayBadge = days < 0 ? 'badge-urgent' : days <= 5 ? 'badge-check' : 'badge-assign';
         }
+        const doc1 = isOv ? (r['Bill No'] || '—') : (r['CD export No.'] || '—');
+        const doc2 = isOv ? (r['Invoice No.'] || '—') : (r['VAT No.'] || '—');
+        const dateRef = isOv ? (r['ETA/ATA'] || '—') : (r['CD date'] || '—');
+        const impCd = isOv ? (r['CD-Nhập kho'] || 'Chưa giao') : (r['Imp CD No.'] || 'Chưa mở TK');
+        const statusText = isOv ? (r['CD-Nhập kho'] || 'Chờ xử lý') : (r['Trạng thái TK'] || r['Status TK'] || 'Chờ xử lý');
+        const typeLabel = isOv ? (r['Vận chuyển'] || 'Oversea') : (r['Request CD type'] || r['LH'] || 'Domestics');
         const flow = (r['Phân luồng'] || '').toLowerCase();
         const flowBadge = flow.includes('đỏ') ? 'badge-urgent' : flow.includes('vàng') ? 'badge-check' : flow.includes('xanh') ? 'badge-assign' : 'badge-other';
-        const threadId = findRelatedEmailThread(r['Bill No.'], r['Invoice No.']);
+        const threadId = findRelatedEmailThread(doc1, doc2);
 
         return `
-          <tr data-plan-index="${idx}">
+          <tr data-plan-tab="${r._planTab}" data-plan-idx="${r._planIdx}">
             <td>
-              <span class="badge ${dayBadge}">${escapeHtml(r['Thời hạn (ngày)'] || '—')} ngày</span>
-              <div class="cell-sub">${escapeHtml(r['Trạng thái'] || '—')}</div>
-            </td>
-            <td>
-              <div class="cell-main">${escapeHtml(r['Nhà cung cấp'] || '—')}</div>
-              <div class="cell-sub"><span class="badge badge-import">${escapeHtml(r['Phương thức'] || '—')}</span> ${r['Phương thức thanh toán'] ? '• ' + escapeHtml(r['Phương thức thanh toán']) : ''}</div>
-            </td>
-            <td>
-              <div class="mono cell-main">${escapeHtml(r['Bill No.'] || '—')}</div>
-              <div class="cell-sub">${escapeHtml(r['Bill Date'] || '')}</div>
-              <div class="mono cell-sub">INV: ${escapeHtml(r['Invoice No.'] || '—')} ${r['Trị giá hóa đơn'] ? '• $' + escapeHtml(r['Trị giá hóa đơn']) : ''}</div>
-            </td>
-            <td>
-              <div class="cell-sub">ETA: <strong>${escapeHtml(r['ETA'] || '—')}</strong></div>
-              <div class="cell-sub">ATA: <strong>${escapeHtml(r['ATA'] || '—')}</strong></div>
-              <div class="cell-sub">Hạn TKN: <strong>${escapeHtml(r['Hạn TK nhập'] || '—')}</strong></div>
-            </td>
-            <td>
-              <div class="mono cell-sub">XK: ${escapeHtml(r['Export CD No.'] || '—')} ${r['Export CD Type'] ? '(' + escapeHtml(r['Export CD Type']) + ')' : ''}</div>
-              <div class="mono cell-sub">NK: ${escapeHtml(r['Import CD No.'] || '—')} ${r['Import CD Type'] ? '(' + escapeHtml(r['Import CD Type']) + ')' : ''}</div>
-              <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;">
-                ${r['Phân luồng'] ? `<span class="badge ${flowBadge}">Luồng ${escapeHtml(r['Phân luồng'])}</span>` : ''}
-                ${r['Trạng thái thông quan'] ? `<span class="badge badge-other">${escapeHtml(r['Trạng thái thông quan'])}</span>` : ''}
+              <span class="badge ${isOv ? 'badge-import' : 'badge-dom-import'}">${escapeHtml(r._planLabel)}</span>
+              <div style="margin-top:4px;">
+                ${days !== null ? `<span class="badge ${dayBadge}">${days} ngày</span>` : `<span class="badge ${isPlanRowPending(r) ? 'badge-check' : 'badge-assign'}">${isPlanRowPending(r) ? 'Pending' : 'Xong'}</span>`}
               </div>
             </td>
             <td>
-              <div class="cell-main">Vina: ${escapeHtml(r['PIC Vina'] || '—')}</div>
-              <div class="cell-sub">Mở TKN: ${escapeHtml(r['PIC mở TKN'] || '—')}</div>
+              <div class="cell-main">${escapeHtml(r['Tên NXK'] || '—')}</div>
+              <div class="cell-sub"><span class="badge badge-other">${escapeHtml(typeLabel)}</span> ${r['Term'] ? '• ' + escapeHtml(r['Term']) : ''}</div>
+            </td>
+            <td>
+              <div class="mono cell-main">${escapeHtml(doc1)}</div>
+              <div class="mono cell-sub">${isOv ? 'INV' : 'VAT'}: ${escapeHtml(doc2)}</div>
+            </td>
+            <td>
+              <div class="cell-sub">${isOv ? 'ETA/ATA' : 'Ngày CT'}: <strong>${escapeHtml(dateRef)}</strong></div>
+              <div class="cell-sub">Hạn NK: <strong>${escapeHtml(r['Hạn NK'] || '—')}</strong></div>
+            </td>
+            <td>
+              <div class="cell-main">${escapeHtml(statusText)}</div>
+              <div class="mono cell-sub">${isOv ? 'NK' : 'TKN'}: ${escapeHtml(impCd)}</div>
+              ${r['Phân luồng'] ? `<div style="margin-top:3px;"><span class="badge ${flowBadge}">${escapeHtml(r['Phân luồng'])}</span></div>` : ''}
+            </td>
+            <td>
+              <div class="cell-main">FWD: ${escapeHtml(r['FWD'] || 'Chưa giao')}</div>
+              <div class="cell-sub">${escapeHtml(r['Note'] || '')}</div>
               ${threadId ? `<div class="cell-sub"><a href="https://mail.google.com/mail/u/0/#all/${encodeURIComponent(threadId)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--accent);text-decoration:none;">Email liên quan ↗</a></div>` : ''}
             </td>
           </tr>
@@ -787,21 +816,23 @@ function doPost(e) {
     const modeLabels = {
       pending: `Các lô Pending (${filtered.length})`,
       overdue: `Lô Pending Quá hạn (${filtered.length})`,
-      due_soon: `Lô Pending Sắp đến hạn (${filtered.length})`,
-      completed: `Lô Đã thông quan / Hoàn tất (${filtered.length})`,
-      all: `Tất cả Kế hoạch nhập khẩu (${filtered.length})`
+      completed: `Lô Đã hoàn tất / Hủy (${filtered.length})`,
+      all: `Tất cả [VINA] Import plan (${filtered.length})`
     };
 
     return `
       <div class="card-box" style="margin-bottom:14px;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
           <div>
-            <h3 style="margin:0;">Tổng hợp các lô Pending — Google Sheet Kế hoạch nhập khẩu</h3>
+            <h3 style="margin:0;">Tổng hợp các lô Pending — [VINA] Import plan</h3>
             <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
-              Dữ liệu tổng hợp 100% từ Google Sheet <span class="mono">...AKUGOI</span> (tab <span class="mono">PLAN</span>)
+              Dữ liệu tổng hợp 100% từ Google Sheet <span class="mono">1Zm0hNmmTk8Oy3GF7lOZFa7_bVsCw2aHKtWj35sitWNk</span> (1. Oversea + 2. Domestics)
             </div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn ${planTabFilter === 'all' ? 'btn-primary' : 'btn-secondary'} btn-sm" data-set-plan-tab="all">Tất cả sheet</button>
+            <button class="btn ${planTabFilter === 'oversea' ? 'btn-primary' : 'btn-secondary'} btn-sm" data-set-plan-tab="oversea">1. Oversea (${sum.pendingOversea.length})</button>
+            <button class="btn ${planTabFilter === 'domestics' ? 'btn-primary' : 'btn-secondary'} btn-sm" data-set-plan-tab="domestics">2. Domestics (${sum.pendingDomestics.length})</button>
             <button class="btn ${planFilterMode === 'pending' ? 'btn-primary' : 'btn-secondary'} btn-sm" data-set-plan-mode="pending">🔥 Pending (${sum.pending.length})</button>
             <button class="btn ${planFilterMode === 'overdue' ? 'btn-primary' : 'btn-secondary'} btn-sm" data-set-plan-mode="overdue">⚠️ Quá hạn (${sum.overdue.length})</button>
             <button class="btn ${planFilterMode === 'all' ? 'btn-primary' : 'btn-secondary'} btn-sm" data-set-plan-mode="all">📋 Tất cả (${sum.total})</button>
@@ -809,12 +840,12 @@ function doPost(e) {
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:4px;">
           <div class="info-box">
-            <div style="font-weight:600;color:var(--text-secondary);">Pending theo Phương thức</div>
+            <div style="font-weight:600;color:var(--text-secondary);">Pending theo Loại hình / Vận chuyển</div>
             <div class="badge-list">${methodBadges}</div>
           </div>
           <div class="info-box">
-            <div style="font-weight:600;color:var(--text-secondary);">Pending theo PIC phụ trách</div>
-            <div class="badge-list">${picBadges}</div>
+            <div style="font-weight:600;color:var(--text-secondary);">Pending theo FWD phụ trách</div>
+            <div class="badge-list">${fwdBadges}</div>
           </div>
         </div>
       </div>
@@ -822,7 +853,7 @@ function doPost(e) {
       <div class="table-card">
         <div class="table-header-bar">
           <div>
-            <div class="table-title">${modeLabels[planFilterMode] || modeLabels.pending}</div>
+            <div class="table-title">${modeLabels[planFilterMode] || modeLabels.pending}${filtered.length > 200 ? ' — hiển thị 200 dòng đầu' : ''}</div>
             <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
               Trạng thái đồng bộ ghi ngược: ${
                 gasConfigured
@@ -832,7 +863,7 @@ function doPost(e) {
             </div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <a class="btn btn-secondary btn-sm" href="https://docs.google.com/spreadsheets/d/${IMPORT_PLAN_SHEET_ID}/edit" target="_blank" rel="noopener">Mở Sheet KH Nhập khẩu ↗</a>
+            <a class="btn btn-secondary btn-sm" href="https://docs.google.com/spreadsheets/d/${IMPORT_PLAN_SHEET_ID}/edit" target="_blank" rel="noopener">Mở [VINA] Import plan ↗</a>
             <button class="btn btn-primary btn-sm" id="btn-add-plan-row">+ Thêm dòng Kế hoạch NK</button>
           </div>
         </div>
@@ -840,12 +871,12 @@ function doPost(e) {
           <table class="data-table">
             <thead>
               <tr>
-                <th>Thời hạn / Trạng thái</th>
-                <th>Nhà cung cấp / PT</th>
-                <th>Bill / Invoice / Trị giá</th>
-                <th>ETA / ATA / Hạn TKN</th>
-                <th>Tờ khai XK - NK / Phân luồng</th>
-                <th>PIC / Liên kết Email</th>
+                <th>Sheet / Thời hạn</th>
+                <th>Nhà xuất khẩu / Loại hình</th>
+                <th>Bill / CD Export / VAT</th>
+                <th>ETA / Ngày CT / Hạn NK</th>
+                <th>Trạng thái / TKN / Luồng</th>
+                <th>FWD / Note / Email</th>
               </tr>
             </thead>
             <tbody>
@@ -893,8 +924,14 @@ function doPost(e) {
           renderView();
         });
       });
-      container.querySelectorAll('tbody tr[data-plan-index]').forEach(tr => {
-        tr.addEventListener('click', () => openImportPlanDrawer(Number(tr.dataset.planIndex)));
+      container.querySelectorAll('[data-set-plan-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          planTabFilter = btn.dataset.setPlanTab;
+          renderView();
+        });
+      });
+      container.querySelectorAll('tbody tr[data-plan-tab]').forEach(tr => {
+        tr.addEventListener('click', () => openImportPlanDrawer(tr.dataset.planTab, Number(tr.dataset.planIdx)));
       });
       return;
     }
@@ -1136,12 +1173,16 @@ function doPost(e) {
               state.sheets[k].rows = (v.rows || []).map(r => ({ ...r, _source: 'sheet' }));
             }
           }
-          if (data.importPlan && Array.isArray(data.importPlan.rows)) {
-            state.importPlan = {
-              sheetId: IMPORT_PLAN_SHEET_ID,
-              sheetName: 'PLAN',
-              headers: data.importPlan.headers || state.importPlan.headers,
-              rows: data.importPlan.rows.map(r => ({ ...r, _source: 'sheet' }))
+          if (data.oversea && Array.isArray(data.oversea.rows)) {
+            state.importPlan.oversea = {
+              headers: data.oversea.headers || state.importPlan.oversea.headers,
+              rows: data.oversea.rows.map(r => ({ ...r, _source: 'sheet' }))
+            };
+          }
+          if (data.domestics && Array.isArray(data.domestics.rows)) {
+            state.importPlan.domestics = {
+              headers: data.domestics.headers || state.importPlan.domestics.headers,
+              rows: data.domestics.rows.map(r => ({ ...r, _source: 'sheet' }))
             };
           }
           saveState();
@@ -1160,7 +1201,7 @@ function doPost(e) {
     });
   }
 
-  async function pushImportPlanToGas(action, rowIndex, rowData) {
+  async function pushImportPlanToGas(planTab, action, rowIndex, rowData) {
     const gasUrl = (localStorage.getItem(SYNC_URL_KEY) || '').trim();
     if (!gasUrl) return false;
     try {
@@ -1170,6 +1211,7 @@ function doPost(e) {
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
           target: 'importPlan',
+          planTab,
           action,
           rowIndex,
           data: rowData
@@ -1213,33 +1255,38 @@ function doPost(e) {
       }
     }
 
-    // Also pull Kế hoạch nhập khẩu (PLAN)
-    try {
-      const planUrl = `https://docs.google.com/spreadsheets/d/${IMPORT_PLAN_SHEET_ID}/gviz/tq?tqx=out:json&sheet=PLAN`;
-      const res = await fetch(planUrl);
-      if (res.ok) {
-        const text = await res.text();
-        const match = text.match(/google\.visualization\.Query\.setResponse\(([\s\S]*)\);?/);
-        if (match) {
-          const json = JSON.parse(match[1]);
-          const cols = (json.table.cols || []).map(c => c.label || c.id);
-          const rows = (json.table.rows || []).map((r, idx) => {
-            const obj = { _rowIndex: idx + 2, _source: 'sheet' };
-            (r.c || []).forEach((cell, i) => {
-              if (cols[i]) {
-                obj[cols[i]] = cell ? (cell.f || cell.v || '') : '';
-              }
+    // Also pull [VINA] Import plan (1. Oversea & 2. Domestics)
+    for (const [tabKey, tabName, headerRow] of [
+      ['oversea', '1. Oversea', 2],
+      ['domestics', '2. Domestics', 3]
+    ]) {
+      try {
+        const planUrl = `https://docs.google.com/spreadsheets/d/${IMPORT_PLAN_SHEET_ID}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(tabName)}`;
+        const res = await fetch(planUrl);
+        if (res.ok) {
+          const text = await res.text();
+          const match = text.match(/google\.visualization\.Query\.setResponse\(([\s\S]*)\);?/);
+          if (match) {
+            const json = JSON.parse(match[1]);
+            const cols = (json.table.cols || []).map(c => c.label || c.id);
+            const rows = (json.table.rows || []).map((r, idx) => {
+              const obj = { _rowIndex: idx + headerRow + 1, _source: 'sheet' };
+              (r.c || []).forEach((cell, i) => {
+                if (cols[i]) {
+                  obj[cols[i]] = cell ? (cell.f || cell.v || '') : '';
+                }
+              });
+              return obj;
             });
-            return obj;
-          });
-          if (cols.length) {
-            state.importPlan = { sheetId: IMPORT_PLAN_SHEET_ID, sheetName: 'PLAN', headers: cols, rows };
-            updatedTabs++;
+            if (cols.length) {
+              state.importPlan[tabKey] = { headers: cols, rows };
+              updatedTabs++;
+            }
           }
         }
+      } catch {
+        // Ignore CORS/auth errors
       }
-    } catch {
-      // Ignore CORS/auth errors
     }
 
     if (updatedTabs > 0) {
@@ -1378,36 +1425,47 @@ function doPost(e) {
     openDrawerElement();
   }
 
-  const PLAN_FIELDS = [
-    'Thời hạn (ngày)', 'Trạng thái', 'Phương thức', 'Nhà cung cấp',
-    'Bill No.', 'Bill Date', 'Invoice No.', 'Invoice Date',
-    'ETA', 'ATA', 'Hạn TK nhập', 'Trị giá hóa đơn', 'Phương thức thanh toán',
-    'Export CD No.', 'Export CD Type', 'Export CD Date', 'Phiếu xuất kho',
-    'Import CD No.', 'Import CD Type', 'Import CD Date', 'Phân luồng', 'Trạng thái thông quan',
-    'PIC Vina', 'PIC mở TKN', 'Ghi chú 1'
+  const OVERSEA_FIELDS = [
+    'Vận chuyển', 'ETA/ATA', 'Tên NXK', 'Bill No', 'Bill Date', 'Invoice No.', 'INV date',
+    'Term', 'Đối tác vận tải', 'Loại hình yêu cầu', 'Người nhận hàng', 'Phụ trách mua hàng',
+    'Note', 'Hạn NK', 'Hạn còn lại', 'FWD', 'CD-Nhập kho', 'Ngày nhập kho'
   ];
 
-  function renderPlanFormHtml(row) {
+  const DOMESTICS_FIELDS = [
+    'MST', 'Tên NXK', 'CD export No.', 'LH', 'CD date', 'VAT No.', 'VAT date',
+    'Pur name', 'Request CD type', 'Note', 'FWD', 'Folder archive',
+    'Imp CD No.', 'CD type', 'Imp CD date', 'Hạn NK', 'Remain',
+    'Status TK', 'Phân luồng', 'Trạng thái TK', 'Send Email'
+  ];
+
+  function renderPlanFormHtml(planTab, row) {
+    const fields = planTab === 'oversea' ? OVERSEA_FIELDS : DOMESTICS_FIELDS;
     return `
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-        ${PLAN_FIELDS.map(
-          f => `
-          <div class="field-group" style="${f === 'Nhà cung cấp' || f === 'Ghi chú 1' ? 'grid-column:1/-1;' : ''}">
+        ${fields
+          .map(
+            f => `
+          <div class="field-group" style="${f === 'Tên NXK' || f === 'Note' || f === 'Folder archive' ? 'grid-column:1/-1;' : ''}">
             <label class="field-label" for="plan-f-${escapeHtml(f)}">${escapeHtml(f)}</label>
             <input id="plan-f-${escapeHtml(f)}" data-plan-field="${escapeHtml(f)}" class="field-input" value="${escapeHtml(row[f] || '')}" />
           </div>`
-        ).join('')}
+          )
+          .join('')}
       </div>
     `;
   }
 
-  function openImportPlanDrawer(index) {
-    const row = getImportPlanRows()[index];
+  function openImportPlanDrawer(planTab, planIdx) {
+    const sheetObj = getImportPlanSheet(planTab);
+    const row = sheetObj.rows[planIdx];
     if (!row) return;
-    drawerCtx = { mode: 'edit-plan', index, row: deepClone(row) };
-    document.getElementById('drawer-title').textContent = row['Nhà cung cấp'] || 'Kế hoạch nhập khẩu';
-    document.getElementById('drawer-subtitle').textContent = `PLAN • Dòng ${row._rowIndex || index + 2} • Bill: ${row['Bill No.'] || '—'}`;
-    const threadId = findRelatedEmailThread(row['Bill No.'], row['Invoice No.']);
+    drawerCtx = { mode: 'edit-plan', planTab, index: planIdx, row: deepClone(row) };
+    const tabLabel = planTab === 'oversea' ? '1. Oversea' : '2. Domestics';
+    const doc1 = planTab === 'oversea' ? row['Bill No'] : row['CD export No.'];
+    const doc2 = planTab === 'oversea' ? row['Invoice No.'] : row['VAT No.'];
+    document.getElementById('drawer-title').textContent = row['Tên NXK'] || tabLabel;
+    document.getElementById('drawer-subtitle').textContent = `${tabLabel} • Dòng ${row._rowIndex || planIdx + 4} • ${doc1 || '—'}`;
+    const threadId = findRelatedEmailThread(doc1, doc2);
     const gmailBtn = document.getElementById('drawer-gmail-link');
     if (threadId) {
       gmailBtn.style.display = 'inline-flex';
@@ -1416,17 +1474,31 @@ function doPost(e) {
       gmailBtn.style.display = 'none';
     }
     document.getElementById('drawer-delete-btn').style.display = 'inline-flex';
-    document.getElementById('drawer-body').innerHTML = renderPlanFormHtml(row);
+    document.getElementById('drawer-body').innerHTML = renderPlanFormHtml(planTab, row);
     openDrawerElement();
   }
 
   function openAddImportPlanDrawer() {
-    drawerCtx = { mode: 'add-plan' };
-    document.getElementById('drawer-title').textContent = 'Thêm dòng Kế hoạch nhập khẩu';
-    document.getElementById('drawer-subtitle').textContent = `Google Sheet PLAN (...AKUGOI)`;
+    const defaultTab = planTabFilter === 'oversea' ? 'oversea' : 'domestics';
+    drawerCtx = { mode: 'add-plan', planTab: defaultTab };
+    document.getElementById('drawer-title').textContent = 'Thêm dòng [VINA] Import plan';
+    document.getElementById('drawer-subtitle').textContent = `Google Sheet [VINA] Import plan (...sitWNk)`;
     document.getElementById('drawer-gmail-link').style.display = 'none';
     document.getElementById('drawer-delete-btn').style.display = 'none';
-    document.getElementById('drawer-body').innerHTML = renderPlanFormHtml({ 'Trạng thái': 'Nhận kế hoạch', 'Phương thức': 'AIR' });
+    document.getElementById('drawer-body').innerHTML = `
+      <div class="field-group">
+        <label class="field-label" for="add-plan-tab-sel">Chọn Sheet</label>
+        <select id="add-plan-tab-sel" class="field-select">
+          <option value="domestics" ${defaultTab === 'domestics' ? 'selected' : ''}>2. Domestics</option>
+          <option value="oversea" ${defaultTab === 'oversea' ? 'selected' : ''}>1. Oversea</option>
+        </select>
+      </div>
+      <div id="add-plan-fields-host">${renderPlanFormHtml(defaultTab, {})}</div>
+    `;
+    document.getElementById('add-plan-tab-sel').addEventListener('change', e => {
+      drawerCtx.planTab = e.target.value;
+      document.getElementById('add-plan-fields-host').innerHTML = renderPlanFormHtml(drawerCtx.planTab, {});
+    });
     openDrawerElement();
   }
 
@@ -1447,6 +1519,8 @@ function doPost(e) {
     if (!drawerCtx) return;
 
     if (drawerCtx.mode === 'edit-plan' || drawerCtx.mode === 'add-plan') {
+      const planTab = drawerCtx.planTab;
+      const targetSheet = getImportPlanSheet(planTab);
       const updated = drawerCtx.mode === 'edit-plan' ? deepClone(drawerCtx.row) : { _source: 'local' };
       document.querySelectorAll('[data-plan-field]').forEach(inp => {
         updated[inp.dataset.planField] = inp.value.trim();
@@ -1454,20 +1528,21 @@ function doPost(e) {
       updated._source = 'local';
 
       if (drawerCtx.mode === 'add-plan') {
-        const rows = getImportPlanRows();
-        updated._rowIndex = rows.length + 2;
-        state.importPlan.rows.push(updated);
+        const headerRow = planTab === 'oversea' ? 2 : 3;
+        updated._rowIndex = targetSheet.rows.length + headerRow + 1;
+        targetSheet.rows.push(updated);
         saveState();
         closeDrawer();
-        const synced = await pushImportPlanToGas('append', updated._rowIndex, updated);
-        showToast(synced ? 'Đã thêm & tự động đồng bộ lên Google Sheet!' : 'Đã thêm dòng Kế hoạch NK (cục bộ).');
+        const synced = await pushImportPlanToGas(planTab, 'append', updated._rowIndex, updated);
+        showToast(synced ? 'Đã thêm & tự động đồng bộ lên [VINA] Import plan!' : 'Đã thêm dòng Kế hoạch NK (cục bộ).');
       } else {
-        const rowIndex = updated._rowIndex || drawerCtx.index + 2;
-        state.importPlan.rows[drawerCtx.index] = updated;
+        const headerRow = planTab === 'oversea' ? 2 : 3;
+        const rowIndex = updated._rowIndex || drawerCtx.index + headerRow + 1;
+        targetSheet.rows[drawerCtx.index] = updated;
         saveState();
         closeDrawer();
-        const synced = await pushImportPlanToGas('update', rowIndex, updated);
-        showToast(synced ? 'Đã lưu & tự động đồng bộ lên Google Sheet!' : 'Đã lưu thay đổi (cục bộ).');
+        const synced = await pushImportPlanToGas(planTab, 'update', rowIndex, updated);
+        showToast(synced ? 'Đã lưu & tự động đồng bộ lên [VINA] Import plan!' : 'Đã lưu thay đổi (cục bộ).');
       }
       renderView();
       return;
@@ -1576,13 +1651,16 @@ function doPost(e) {
   async function deleteDrawerRow() {
     if (!drawerCtx) return;
     if (drawerCtx.mode === 'edit-plan') {
-      const row = state.importPlan.rows[drawerCtx.index];
-      const rowIndex = (row && row._rowIndex) || drawerCtx.index + 2;
-      state.importPlan.rows.splice(drawerCtx.index, 1);
+      const planTab = drawerCtx.planTab;
+      const targetSheet = getImportPlanSheet(planTab);
+      const row = targetSheet.rows[drawerCtx.index];
+      const headerRow = planTab === 'oversea' ? 2 : 3;
+      const rowIndex = (row && row._rowIndex) || drawerCtx.index + headerRow + 1;
+      targetSheet.rows.splice(drawerCtx.index, 1);
       saveState();
       closeDrawer();
-      const synced = await pushImportPlanToGas('delete', rowIndex, null);
-      showToast(synced ? 'Đã xóa & đồng bộ lên Google Sheet!' : 'Đã xóa dòng Kế hoạch NK.');
+      const synced = await pushImportPlanToGas(planTab, 'delete', rowIndex, null);
+      showToast(synced ? 'Đã xóa & đồng bộ lên [VINA] Import plan!' : 'Đã xóa dòng Kế hoạch NK.');
       renderView();
       return;
     }
