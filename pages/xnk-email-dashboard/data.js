@@ -1,4 +1,4 @@
-// Auto-generated snapshot from Google Sheet 1go8P1giWqr2b3cMDOg9Wo3Yji5X7YTmggWH_3Tbfvfs & Gmail thicckhq@gmail.com
+// Auto-generated snapshot from Google Sheets (Email XNK + Kế hoạch nhập khẩu) & Gmail thicckhq@gmail.com
 window.XNK_INITIAL_DATA = {
   "meta": {
     "gmailAccount": "thicckhq@gmail.com",
@@ -515,5 +515,67 @@ window.XNK_INITIAL_DATA = {
         }
       ]
     }
+  },
+  "importPlan": {
+    "sheetId": "1l_obMqSJ7K8n5amoIoJpnjzdscZ_fogy9-1glAKUGOI",
+    "sheetName": "PLAN",
+    "headers": [
+      "Thời hạn (ngày)",
+      "Trạng thái",
+      "Phương thức",
+      "Nhà cung cấp",
+      "Bill No.",
+      "Bill Date",
+      "Invoice No.",
+      "Invoice Date",
+      "ETA",
+      "ATA",
+      "Export CD No.",
+      "Export CD Type",
+      "Export CD Date",
+      "Phiếu xuất kho",
+      "Trị giá hóa đơn",
+      "Phương thức thanh toán",
+      "Ghi chú 1",
+      "PIC Vina",
+      "PIC mở TKN",
+      "Import CD No.",
+      "Import CD Type",
+      "Import CD Date",
+      "Phân luồng",
+      "Trạng thái thông quan",
+      "Hạn TK nhập"
+    ],
+    "rows": [
+      {
+        "_rowIndex": 2,
+        "_source": "sheet",
+        "Thời hạn (ngày)": "-128",
+        "Trạng thái": "Nhận kế hoạch",
+        "Phương thức": "AIR",
+        "Nhà cung cấp": "SEOJIN SYSTEM Co.,Ltd.",
+        "Bill No.": "SJLKIC2607140",
+        "Bill Date": "19/07/2026",
+        "Invoice No.": "SJVNC-260714-4",
+        "Invoice Date": "14/07/2026",
+        "ETA": "",
+        "ATA": "25/07/2026",
+        "Export CD No.": "",
+        "Export CD Type": "",
+        "Export CD Date": "",
+        "Phiếu xuất kho": "",
+        "Trị giá hóa đơn": "7,413.28",
+        "Phương thức thanh toán": "DA",
+        "Ghi chú 1": "",
+        "PIC Vina": "LINH",
+        "PIC mở TKN": "DSK",
+        "Import CD No.": "",
+        "Import CD Type": "",
+        "Import CD Date": "",
+        "Phân luồng": "",
+        "Trạng thái thông quan": "",
+        "Hạn TK nhập": "24/08/2026"
+      }
+    ]
   }
 };

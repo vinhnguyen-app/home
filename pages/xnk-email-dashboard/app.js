@@ -4,6 +4,7 @@
   const STORAGE_KEY = 'xnk_dashboard_state_v1';
   const SYNC_URL_KEY = 'xnk_gas_webapp_url_v1';
   const SHEET_ID = '1go8P1giWqr2b3cMDOg9Wo3Yji5X7YTmggWH_3Tbfvfs';
+  const IMPORT_PLAN_SHEET_ID = '1l_obMqSJ7K8n5amoIoJpnjzdscZ_fogy9-1glAKUGOI';
   const GMAIL_ACCOUNT = 'thicckhq@gmail.com';
 
   const BIZ_TABS = ['1_Export', '2_Import', '3_Domestic Export', '4_Domestic Import'];
@@ -20,6 +21,10 @@
     'overview': {
       title: 'Bảng điều hành tổng hợp',
       subtitle: 'Tổng hợp toàn bộ luồng email XNK từ thicckhq@gmail.com và Google Sheet ...3Tbfvfs'
+    },
+    'import-plan': {
+      title: 'Kế hoạch nhập khẩu (PLAN)',
+      subtitle: 'Theo dõi & chỉnh sửa đồng bộ 2 chiều với Google Sheet Kế hoạch nhập khẩu (...AKUGOI)'
     },
     '1_Export': {
       title: '1_Export — Xuất khẩu Quốc tế',
@@ -257,10 +262,20 @@
     return 'Sheet';
   }
 
+  function getImportPlanRows() {
+    if (!state.importPlan) {
+      state.importPlan = { sheetId: IMPORT_PLAN_SHEET_ID, sheetName: 'PLAN', headers: [], rows: [] };
+    }
+    return state.importPlan.rows || [];
+  }
+
   function updateSidebarCounts() {
     const allItems = getAllNormalizedItems();
     const uniqueThreads = new Set(allItems.map(i => i.threadId || `${i.sheetName}:${i.index}`));
     document.getElementById('count-overview').textContent = uniqueThreads.size;
+
+    const planCountEl = document.getElementById('count-import-plan');
+    if (planCountEl) planCountEl.textContent = getImportPlanRows().length;
 
     for (const name of ALL_SHEETS) {
       const el = document.getElementById(`count-${name}`);
@@ -529,42 +544,52 @@
 
   function renderSyncView() {
     const gasUrl = localStorage.getItem(SYNC_URL_KEY) || '';
-    const gasCode = `// Google Apps Script — Dán vào Extensions > Apps Script trong Sheet ${SHEET_ID}
-const SHEET_ID = '${SHEET_ID}';
+    const gasCode = `// Google Apps Script — Dán vào Extensions > Apps Script (hỗ trợ cả 2 Sheet: Email XNK + Kế hoạch NK)
+const EMAIL_SHEET_ID = '${SHEET_ID}';
+const IMPORT_PLAN_SHEET_ID = '${IMPORT_PLAN_SHEET_ID}';
 
-function doGet(e) {
-  const ss = SpreadsheetApp.openById(SHEET_ID);
+function readSheetData(ss) {
   const result = {};
   ss.getSheets().forEach(sh => {
-    const values = sh.getDataRange().getValues();
+    const values = sh.getDataRange().getDisplayValues();
     if (values.length > 0) {
       const headers = values[0];
-      const rows = values.slice(1).map(r => {
-        const obj = {};
+      const rows = values.slice(1).map((r, idx) => {
+        const obj = { _rowIndex: idx + 2 };
         headers.forEach((h, i) => obj[h] = r[i]);
         return obj;
       });
       result[sh.getName()] = { headers, rows };
     }
   });
+  return result;
+}
+
+function doGet(e) {
+  const emailSheets = readSheetData(SpreadsheetApp.openById(EMAIL_SHEET_ID));
+  const planSheets = readSheetData(SpreadsheetApp.openById(IMPORT_PLAN_SHEET_ID));
   return ContentService
-    .createTextOutput(JSON.stringify({ ok: true, sheets: result }))
+    .createTextOutput(JSON.stringify({ ok: true, sheets: emailSheets, importPlan: planSheets['PLAN'] || null }))
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-function syncGmailXNK() {
-  const threads = GmailApp.search('newer_than:2d', 0, 30);
-  const ss = SpreadsheetApp.openById(SHEET_ID);
-  const unclass = ss.getSheetByName('Chưa phân loại');
-  const existingIds = new Set(unclass.getDataRange().getValues().map(r => r[9]));
-  threads.forEach(t => {
-    if (existingIds.has(t.getId())) return;
-    const msg = t.getMessages()[0];
-    unclass.appendRow([
-      new Date(), msg.getFrom(), '', msg.getPlainBody().slice(0, 140),
-      '', '', '', '', t.getFirstMessageSubject(), t.getId()
-    ]);
-  });
+function doPost(e) {
+  const body = JSON.parse(e.postData.contents || '{}');
+  if (body.target === 'importPlan') {
+    const sh = SpreadsheetApp.openById(IMPORT_PLAN_SHEET_ID).getSheetByName('PLAN');
+    const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+    if (body.action === 'delete' && body.rowIndex >= 2) {
+      sh.deleteRow(Number(body.rowIndex));
+    } else if (body.action === 'append') {
+      const row = headers.map(h => (body.data && body.data[h]) || '');
+      sh.appendRow(row);
+    } else if (body.action === 'update' && body.rowIndex >= 2) {
+      const row = headers.map(h => (body.data && body.data[h]) || '');
+      sh.getRange(Number(body.rowIndex), 1, 1, headers.length).setValues([row]);
+    }
+    return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+  }
+  return ContentService.createTextOutput(JSON.stringify({ ok: false, error: 'Unknown target' })).setMimeType(ContentService.MimeType.JSON);
 }`;
 
     return `
@@ -572,21 +597,21 @@ function syncGmailXNK() {
         <div class="card-box">
           <h3>1. Đồng bộ trực tiếp từ Google Sheet</h3>
           <div class="info-box">
-            <div><strong>Spreadsheet ID:</strong> <span class="mono">${SHEET_ID}</span></div>
+            <div><strong>Sheet Email XNK:</strong> <span class="mono">${SHEET_ID}</span></div>
+            <div><strong>Sheet Kế hoạch NK:</strong> <span class="mono">${IMPORT_PLAN_SHEET_ID}</span></div>
             <div><strong>Tài khoản Gmail:</strong> ${GMAIL_ACCOUNT}</div>
-            <div><strong>Trạng thái:</strong> Đã nạp dữ liệu snapshot từ 10 tab &amp; Gmail mới nhất</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="btn btn-primary btn-sm" id="btn-sync-gviz">🔄 Kéo dữ liệu mới từ Google Sheet (GViz)</button>
             <button class="btn btn-secondary btn-sm" id="btn-reset-snapshot">↺ Khôi phục dữ liệu gốc</button>
           </div>
           <p style="margin:0;font-size:12px;color:var(--text-muted);">
-            Lưu ý: Chế độ GViz hoạt động trực tiếp trên trình duyệt khi Google Sheet được mở quyền xem hoặc bạn đang đăng nhập đúng tài khoản Google trên trình duyệt.
+            Lưu ý: Để sửa trên Web tự động ghi ngược vào Google Sheet <strong>Kế hoạch nhập khẩu</strong>, hãy triển khai đoạn mã Apps Script bên cạnh (Deploy &gt; Web app &gt; Anyone) và dán URL vào ô bên dưới.
           </p>
         </div>
 
         <div class="card-box">
-          <h3>2. Kết nối Google Apps Script (2 chiều)</h3>
+          <h3>2. Kết nối Google Apps Script (Tự động đồng bộ 2 chiều)</h3>
           <div class="field-group">
             <label class="field-label" for="gas-url-input">Web App URL (Apps Script)</label>
             <input id="gas-url-input" class="field-input mono" value="${escapeHtml(gasUrl)}" placeholder="https://script.google.com/macros/s/.../exec" />
@@ -601,6 +626,117 @@ function syncGmailXNK() {
     `;
   }
 
+  function findRelatedEmailThread(billNo, invoiceNo) {
+    const needles = [billNo, invoiceNo].map(s => (s || '').trim().toLowerCase()).filter(s => s && s !== '—');
+    if (!needles.length) return '';
+    const all = getAllNormalizedItems();
+    for (const item of all) {
+      const hay = `${item.docRef} ${item.subDoc} ${item.subject}`.toLowerCase();
+      if (needles.some(n => hay.includes(n))) return item.threadId || '';
+    }
+    return '';
+  }
+
+  function renderImportPlanView() {
+    const rows = getImportPlanRows();
+    const q = (document.getElementById('search-input').value || '').trim().toLowerCase();
+    const filtered = rows
+      .map((r, idx) => ({ r, idx }))
+      .filter(({ r }) => {
+        if (!q) return true;
+        return Object.values(r).join(' ').toLowerCase().includes(q);
+      });
+
+    const gasConfigured = !!(localStorage.getItem(SYNC_URL_KEY) || '').trim();
+
+    const rowsHtml = filtered
+      .map(({ r, idx }) => {
+        const days = Number(r['Thời hạn (ngày)']);
+        let dayBadge = 'badge-other';
+        if (!isNaN(days) && r['Thời hạn (ngày)'] !== '') {
+          dayBadge = days < 0 ? 'badge-urgent' : days <= 5 ? 'badge-check' : 'badge-assign';
+        }
+        const flow = (r['Phân luồng'] || '').toLowerCase();
+        const flowBadge = flow.includes('đỏ') ? 'badge-urgent' : flow.includes('vàng') ? 'badge-check' : flow.includes('xanh') ? 'badge-assign' : 'badge-other';
+        const threadId = findRelatedEmailThread(r['Bill No.'], r['Invoice No.']);
+
+        return `
+          <tr data-plan-index="${idx}">
+            <td>
+              <span class="badge ${dayBadge}">${escapeHtml(r['Thời hạn (ngày)'] || '—')} ngày</span>
+              <div class="cell-sub">${escapeHtml(r['Trạng thái'] || '—')}</div>
+            </td>
+            <td>
+              <div class="cell-main">${escapeHtml(r['Nhà cung cấp'] || '—')}</div>
+              <div class="cell-sub"><span class="badge badge-import">${escapeHtml(r['Phương thức'] || '—')}</span> ${r['Phương thức thanh toán'] ? '• ' + escapeHtml(r['Phương thức thanh toán']) : ''}</div>
+            </td>
+            <td>
+              <div class="mono cell-main">${escapeHtml(r['Bill No.'] || '—')}</div>
+              <div class="cell-sub">${escapeHtml(r['Bill Date'] || '')}</div>
+              <div class="mono cell-sub">INV: ${escapeHtml(r['Invoice No.'] || '—')} ${r['Trị giá hóa đơn'] ? '• $' + escapeHtml(r['Trị giá hóa đơn']) : ''}</div>
+            </td>
+            <td>
+              <div class="cell-sub">ETA: <strong>${escapeHtml(r['ETA'] || '—')}</strong></div>
+              <div class="cell-sub">ATA: <strong>${escapeHtml(r['ATA'] || '—')}</strong></div>
+              <div class="cell-sub">Hạn TKN: <strong>${escapeHtml(r['Hạn TK nhập'] || '—')}</strong></div>
+            </td>
+            <td>
+              <div class="mono cell-sub">XK: ${escapeHtml(r['Export CD No.'] || '—')} ${r['Export CD Type'] ? '(' + escapeHtml(r['Export CD Type']) + ')' : ''}</div>
+              <div class="mono cell-sub">NK: ${escapeHtml(r['Import CD No.'] || '—')} ${r['Import CD Type'] ? '(' + escapeHtml(r['Import CD Type']) + ')' : ''}</div>
+              <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;">
+                ${r['Phân luồng'] ? `<span class="badge ${flowBadge}">Luồng ${escapeHtml(r['Phân luồng'])}</span>` : ''}
+                ${r['Trạng thái thông quan'] ? `<span class="badge badge-other">${escapeHtml(r['Trạng thái thông quan'])}</span>` : ''}
+              </div>
+            </td>
+            <td>
+              <div class="cell-main">Vina: ${escapeHtml(r['PIC Vina'] || '—')}</div>
+              <div class="cell-sub">Mở TKN: ${escapeHtml(r['PIC mở TKN'] || '—')}</div>
+              ${threadId ? `<div class="cell-sub"><a href="https://mail.google.com/mail/u/0/#all/${encodeURIComponent(threadId)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--accent);text-decoration:none;">Email liên quan ↗</a></div>` : ''}
+            </td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    return `
+      <div class="table-card">
+        <div class="table-header-bar">
+          <div>
+            <div class="table-title">Kế hoạch nhập khẩu — Tab PLAN (${filtered.length})</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
+              Trạng thái đồng bộ ghi ngược: ${
+                gasConfigured
+                  ? '<span style="color:#047857;font-weight:600;">● Đã kết nối Apps Script (tự động đồng bộ khi Lưu)</span>'
+                  : '<span style="color:#b45309;font-weight:600;">○ Lưu cục bộ (vào "Kết nối Sheet & Gmail" dán Web App URL để tự động ghi ngược vào Sheet)</span>'
+              }
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a class="btn btn-secondary btn-sm" href="https://docs.google.com/spreadsheets/d/${IMPORT_PLAN_SHEET_ID}/edit" target="_blank" rel="noopener">Mở Sheet KH Nhập khẩu ↗</a>
+            <button class="btn btn-primary btn-sm" id="btn-add-plan-row">+ Thêm dòng Kế hoạch NK</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Thời hạn / Trạng thái</th>
+                <th>Nhà cung cấp / PT</th>
+                <th>Bill / Invoice / Trị giá</th>
+                <th>ETA / ATA / Hạn TKN</th>
+                <th>Tờ khai XK - NK / Phân luồng</th>
+                <th>PIC / Liên kết Email</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml || '<tr><td colspan="6" class="empty-state">Chưa có dữ liệu kế hoạch nhập khẩu.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
   function renderView() {
     const meta = VIEW_META[currentView] || VIEW_META.overview;
     document.getElementById('view-title').textContent = meta.title;
@@ -608,6 +744,10 @@ function syncGmailXNK() {
 
     const toolbar = document.getElementById('filter-toolbar');
     toolbar.style.display = currentView === 'Quy tắc ghi nhớ' || currentView === 'sync' ? 'none' : 'flex';
+    const isPlan = currentView === 'import-plan';
+    document.getElementById('filter-biz').style.display = isPlan ? 'none' : '';
+    document.getElementById('filter-tag').style.display = isPlan ? 'none' : '';
+    document.getElementById('filter-source').style.display = isPlan ? 'none' : '';
 
     renderKPIStrip();
 
@@ -621,6 +761,15 @@ function syncGmailXNK() {
     if (currentView === 'sync') {
       container.innerHTML = renderSyncView();
       bindSyncEvents();
+      return;
+    }
+
+    if (currentView === 'import-plan') {
+      container.innerHTML = renderImportPlanView();
+      document.getElementById('btn-add-plan-row').addEventListener('click', openAddImportPlanDrawer);
+      container.querySelectorAll('tbody tr[data-plan-index]').forEach(tr => {
+        tr.addEventListener('click', () => openImportPlanDrawer(Number(tr.dataset.planIndex)));
+      });
       return;
     }
 
@@ -861,6 +1010,14 @@ function syncGmailXNK() {
               state.sheets[k].rows = (v.rows || []).map(r => ({ ...r, _source: 'sheet' }));
             }
           }
+          if (data.importPlan && Array.isArray(data.importPlan.rows)) {
+            state.importPlan = {
+              sheetId: IMPORT_PLAN_SHEET_ID,
+              sheetName: 'PLAN',
+              headers: data.importPlan.headers || state.importPlan.headers,
+              rows: data.importPlan.rows.map(r => ({ ...r, _source: 'sheet' }))
+            };
+          }
           saveState();
           showToast('Đồng bộ 2 chiều từ Apps Script thành công!');
           renderView();
@@ -875,6 +1032,28 @@ function syncGmailXNK() {
       const code = document.getElementById('gas-code-block').textContent;
       navigator.clipboard.writeText(code).then(() => showToast('Đã copy mã Apps Script!'));
     });
+  }
+
+  async function pushImportPlanToGas(action, rowIndex, rowData) {
+    const gasUrl = (localStorage.getItem(SYNC_URL_KEY) || '').trim();
+    if (!gasUrl) return false;
+    try {
+      await fetch(gasUrl, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          target: 'importPlan',
+          action,
+          rowIndex,
+          data: rowData
+        })
+      });
+      return true;
+    } catch (err) {
+      console.warn('Apps Script POST error:', err);
+      return false;
+    }
   }
 
   async function syncFromGoogleSheet() {
@@ -907,6 +1086,36 @@ function syncGmailXNK() {
         // Ignore CORS/auth errors per tab
       }
     }
+
+    // Also pull Kế hoạch nhập khẩu (PLAN)
+    try {
+      const planUrl = `https://docs.google.com/spreadsheets/d/${IMPORT_PLAN_SHEET_ID}/gviz/tq?tqx=out:json&sheet=PLAN`;
+      const res = await fetch(planUrl);
+      if (res.ok) {
+        const text = await res.text();
+        const match = text.match(/google\.visualization\.Query\.setResponse\(([\s\S]*)\);?/);
+        if (match) {
+          const json = JSON.parse(match[1]);
+          const cols = (json.table.cols || []).map(c => c.label || c.id);
+          const rows = (json.table.rows || []).map((r, idx) => {
+            const obj = { _rowIndex: idx + 2, _source: 'sheet' };
+            (r.c || []).forEach((cell, i) => {
+              if (cols[i]) {
+                obj[cols[i]] = cell ? (cell.f || cell.v || '') : '';
+              }
+            });
+            return obj;
+          });
+          if (cols.length) {
+            state.importPlan = { sheetId: IMPORT_PLAN_SHEET_ID, sheetName: 'PLAN', headers: cols, rows };
+            updatedTabs++;
+          }
+        }
+      }
+    } catch {
+      // Ignore CORS/auth errors
+    }
+
     if (updatedTabs > 0) {
       saveState();
       showToast(`Đã đồng bộ trực tiếp ${updatedTabs} tab từ Google Sheet!`);
@@ -1043,6 +1252,58 @@ function syncGmailXNK() {
     openDrawerElement();
   }
 
+  const PLAN_FIELDS = [
+    'Thời hạn (ngày)', 'Trạng thái', 'Phương thức', 'Nhà cung cấp',
+    'Bill No.', 'Bill Date', 'Invoice No.', 'Invoice Date',
+    'ETA', 'ATA', 'Hạn TK nhập', 'Trị giá hóa đơn', 'Phương thức thanh toán',
+    'Export CD No.', 'Export CD Type', 'Export CD Date', 'Phiếu xuất kho',
+    'Import CD No.', 'Import CD Type', 'Import CD Date', 'Phân luồng', 'Trạng thái thông quan',
+    'PIC Vina', 'PIC mở TKN', 'Ghi chú 1'
+  ];
+
+  function renderPlanFormHtml(row) {
+    return `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        ${PLAN_FIELDS.map(
+          f => `
+          <div class="field-group" style="${f === 'Nhà cung cấp' || f === 'Ghi chú 1' ? 'grid-column:1/-1;' : ''}">
+            <label class="field-label" for="plan-f-${escapeHtml(f)}">${escapeHtml(f)}</label>
+            <input id="plan-f-${escapeHtml(f)}" data-plan-field="${escapeHtml(f)}" class="field-input" value="${escapeHtml(row[f] || '')}" />
+          </div>`
+        ).join('')}
+      </div>
+    `;
+  }
+
+  function openImportPlanDrawer(index) {
+    const row = getImportPlanRows()[index];
+    if (!row) return;
+    drawerCtx = { mode: 'edit-plan', index, row: deepClone(row) };
+    document.getElementById('drawer-title').textContent = row['Nhà cung cấp'] || 'Kế hoạch nhập khẩu';
+    document.getElementById('drawer-subtitle').textContent = `PLAN • Dòng ${row._rowIndex || index + 2} • Bill: ${row['Bill No.'] || '—'}`;
+    const threadId = findRelatedEmailThread(row['Bill No.'], row['Invoice No.']);
+    const gmailBtn = document.getElementById('drawer-gmail-link');
+    if (threadId) {
+      gmailBtn.style.display = 'inline-flex';
+      gmailBtn.href = `https://mail.google.com/mail/u/0/#all/${encodeURIComponent(threadId)}`;
+    } else {
+      gmailBtn.style.display = 'none';
+    }
+    document.getElementById('drawer-delete-btn').style.display = 'inline-flex';
+    document.getElementById('drawer-body').innerHTML = renderPlanFormHtml(row);
+    openDrawerElement();
+  }
+
+  function openAddImportPlanDrawer() {
+    drawerCtx = { mode: 'add-plan' };
+    document.getElementById('drawer-title').textContent = 'Thêm dòng Kế hoạch nhập khẩu';
+    document.getElementById('drawer-subtitle').textContent = `Google Sheet PLAN (...AKUGOI)`;
+    document.getElementById('drawer-gmail-link').style.display = 'none';
+    document.getElementById('drawer-delete-btn').style.display = 'none';
+    document.getElementById('drawer-body').innerHTML = renderPlanFormHtml({ 'Trạng thái': 'Nhận kế hoạch', 'Phương thức': 'AIR' });
+    openDrawerElement();
+  }
+
   function openDrawerElement() {
     const el = document.getElementById('detail-drawer');
     el.classList.add('open');
@@ -1056,8 +1317,35 @@ function syncGmailXNK() {
     drawerCtx = null;
   }
 
-  function saveDrawer() {
+  async function saveDrawer() {
     if (!drawerCtx) return;
+
+    if (drawerCtx.mode === 'edit-plan' || drawerCtx.mode === 'add-plan') {
+      const updated = drawerCtx.mode === 'edit-plan' ? deepClone(drawerCtx.row) : { _source: 'local' };
+      document.querySelectorAll('[data-plan-field]').forEach(inp => {
+        updated[inp.dataset.planField] = inp.value.trim();
+      });
+      updated._source = 'local';
+
+      if (drawerCtx.mode === 'add-plan') {
+        const rows = getImportPlanRows();
+        updated._rowIndex = rows.length + 2;
+        state.importPlan.rows.push(updated);
+        saveState();
+        closeDrawer();
+        const synced = await pushImportPlanToGas('append', updated._rowIndex, updated);
+        showToast(synced ? 'Đã thêm & tự động đồng bộ lên Google Sheet!' : 'Đã thêm dòng Kế hoạch NK (cục bộ).');
+      } else {
+        const rowIndex = updated._rowIndex || drawerCtx.index + 2;
+        state.importPlan.rows[drawerCtx.index] = updated;
+        saveState();
+        closeDrawer();
+        const synced = await pushImportPlanToGas('update', rowIndex, updated);
+        showToast(synced ? 'Đã lưu & tự động đồng bộ lên Google Sheet!' : 'Đã lưu thay đổi (cục bộ).');
+      }
+      renderView();
+      return;
+    }
 
     if (drawerCtx.mode === 'add') {
       const biz = document.getElementById('add-biz').value;
@@ -1159,8 +1447,20 @@ function syncGmailXNK() {
     renderView();
   }
 
-  function deleteDrawerRow() {
-    if (!drawerCtx || drawerCtx.mode !== 'edit') return;
+  async function deleteDrawerRow() {
+    if (!drawerCtx) return;
+    if (drawerCtx.mode === 'edit-plan') {
+      const row = state.importPlan.rows[drawerCtx.index];
+      const rowIndex = (row && row._rowIndex) || drawerCtx.index + 2;
+      state.importPlan.rows.splice(drawerCtx.index, 1);
+      saveState();
+      closeDrawer();
+      const synced = await pushImportPlanToGas('delete', rowIndex, null);
+      showToast(synced ? 'Đã xóa & đồng bộ lên Google Sheet!' : 'Đã xóa dòng Kế hoạch NK.');
+      renderView();
+      return;
+    }
+    if (drawerCtx.mode !== 'edit') return;
     state.sheets[drawerCtx.sheetName].rows.splice(drawerCtx.index, 1);
     saveState();
     closeDrawer();
