@@ -127,7 +127,8 @@ const BUILTIN_APPS = {
   'cham-cong': { name: 'Chấm công', description: 'Bảng chấm công cá nhân theo tháng: giờ công, OT, ca đêm, ngày lễ, hệ số' },
   'tach-phieu-nhap-kho': { name: 'Tách phiếu nhập kho', description: 'Đọc PDF scan phiếu nhập kho (Gemini / Claude / nhập tay) và tách thành từng file theo Số Invoice - Ngày nhập' },
   'check-tk': { name: 'Check TK', description: 'Đối chiếu tờ khai xuất (TKX) với tờ khai nhập đối ứng (TKN): phần đầu, dòng hàng, thông tin DN mặc định' },
-  'fullbom-giao-dich-noi-bo': { name: 'BOM → Giao dịch nội bộ', description: 'Đọc FULL BOM (Excel) và xác định giao dịch mua bán nội bộ giữa các pháp nhân SEOJIN-TEXON: ai bán cho ai, mã hàng, số lượng, thứ tự' }
+  'fullbom-giao-dich-noi-bo': { name: 'BOM → Giao dịch nội bộ', description: 'Đọc FULL BOM (Excel) và xác định giao dịch mua bán nội bộ giữa các pháp nhân SEOJIN-TEXON: ai bán cho ai, mã hàng, số lượng, thứ tự' },
+  'xnk-email-dashboard': { name: 'Quản lý Email XNK', description: 'Dashboard quản lý Email XNK (4 nghiệp vụ, 5 thẻ quản lý, ghi nhớ quy tắc) kết nối thicckhq@gmail.com & Google Sheet' }
 };
 let appsPromise = null;
 export function loadAppCatalog() {
